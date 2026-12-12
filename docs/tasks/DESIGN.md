@@ -4,7 +4,7 @@ Agents read this file before every task. It is the condensed, agreed design. Sou
 questions: the human reviewer (James).
 
 - Repo: `github.com/jamessimas/ynab-cli` (module path), MIT license already present.
-- Targets: Linux and Windows. Go version pinned in `go.mod` (latest stable).
+- Target: Linux only (it should also run on macOS for development, but macOS is not tested in CI). Go version pinned in `go.mod` (latest stable).
 - v1 goal: create, read, update, delete transactions fast. Plan view is read-only.
 
 ## Dependencies (only these)
@@ -76,11 +76,13 @@ The OpenAPI spec: https://github.com/ynab/ynab-sdk-js/blob/main/open_api_spec.ya
 
 ## Files
 
-| File | Linux | Windows | Written by |
-| --- | --- | --- | --- |
-| Config | `$XDG_CONFIG_HOME/ynab-cli/init.json` (default `~/.config`) | `%AppData%\ynab-cli\init.json` | User |
-| State | `$XDG_STATE_HOME/ynab-cli/` (default `~/.local/state`) | `%LocalAppData%\ynab-cli\state\` | App |
-| Cache | `$XDG_CACHE_HOME/ynab-cli/` (default `~/.cache`) | `%LocalAppData%\ynab-cli\cache\` | App |
+| File | Path | Written by |
+| --- | --- | --- |
+| Config | `$XDG_CONFIG_HOME/ynab-cli/init.json` (default `~/.config`) | User |
+| State | `$XDG_STATE_HOME/ynab-cli/` (default `~/.local/state`) | App |
+| Cache | `$XDG_CACHE_HOME/ynab-cli/` (default `~/.cache`) | App |
+
+Paths follow the XDG Base Directory spec on every OS; do not use `os.UserConfigDir`.
 
 `init.json`:
 
@@ -94,7 +96,7 @@ The OpenAPI spec: https://github.com/ynab/ynab-sdk-js/blob/main/open_api_spec.ya
 
 - `token` required. `plan` is `last-used` (default) or a plan id. `date_format` is a Go layout, default `2006-01-02`.
 - Unknown keys are an error.
-- Linux: warn if the file mode allows group or other access; suggest `chmod 600`. Windows: skip the check.
+- Warn if the file mode allows group or other access; suggest `chmod 600`.
 - All app-written files are written atomically (temp file in same dir, then rename).
 
 ## Sync model

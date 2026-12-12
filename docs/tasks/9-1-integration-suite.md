@@ -22,6 +22,6 @@ Packages and files: `test/integration`
 
 ## Done when
 
-- [ ] Suite passes locally and in CI on both OSes.
+- [ ] Suite passes locally and in CI.
 - [ ] `gofmt -l .` prints nothing; `go vet ./...` and `go test ./...` pass.
 - [ ] PR is under about 400 changed lines (excluding fixtures and goldens), with a brief description: what changed, how it was tested, what is left.

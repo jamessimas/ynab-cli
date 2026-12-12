@@ -14,11 +14,11 @@ Packages and files: `.github/workflows/release.yml`, `README.md`
 
 ## Steps
 
-1. On `v*` tags: `go build` with `-trimpath -ldflags "-s -w -X main.version=<tag>"` for linux and windows on amd64 and arm64; `.exe` suffix on Windows; SHA-256 checksums file; upload to the GitHub release.
-2. README: install, config file setup (path per OS, example, `chmod 600`), key reference table, screenshots placeholder, "Running tests".
+1. On `v*` tags: `go build` with `-trimpath -ldflags "-s -w -X main.version=<tag>"` for linux on amd64 and arm64; SHA-256 checksums file; upload to the GitHub release.
+2. README: install, config file setup (path, example, `chmod 600`), key reference table, screenshots placeholder, "Running tests".
 
 ## Done when
 
-- [ ] A test tag on a fork produces 4 binaries and a checksums file.
+- [ ] A test tag on a fork produces 2 binaries and a checksums file.
 - [ ] `gofmt -l .` prints nothing; `go vet ./...` and `go test ./...` pass.
 - [ ] PR is under about 400 changed lines (excluding fixtures and goldens), with a brief description: what changed, how it was tested, what is left.

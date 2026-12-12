@@ -6,7 +6,7 @@ Read `DESIGN.md` first. It holds the agreed design, dependencies and rules for e
 
 ## Goal
 
-Run format, vet, lint and tests on every push and pull request, on Linux and Windows.
+Run format, vet, lint and tests on every push and pull request, on Linux.
 
 ## Scope
 
@@ -14,8 +14,8 @@ Packages and files: `.github/workflows/ci.yml`
 
 ## Steps
 
-1. Matrix: `ubuntu-latest`, `windows-latest`. Use `actions/setup-go` with `go-version-file: go.mod` and module caching.
-2. Steps: `gofmt -l .` must print nothing (Linux only); `go vet ./...`; `go run honnef.co/go/tools/cmd/staticcheck@<pinned version> ./...`; `go test ./...`; on Linux also `go test -race ./...`.
+1. Runner: `ubuntu-latest`. Use `actions/setup-go` with `go-version-file: go.mod` and module caching.
+2. Steps: `gofmt -l .` must print nothing; `go vet ./...`; `go run honnef.co/go/tools/cmd/staticcheck@<pinned version> ./...`; `go test -race ./...`.
 3. Add a job step for integration tests: `go test -tags integration ./test/integration/...` (it passes trivially until 9.1).
 4. Pin action versions by major tag.
 
