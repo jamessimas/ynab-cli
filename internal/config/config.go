@@ -21,6 +21,9 @@ const (
 	DefaultDateFormat = "2006-01-02"
 )
 
+// groupOrOtherAccess masks the permission bits for group (0o070) and other (0o007).
+const groupOrOtherAccess fs.FileMode = 0o077
+
 // Example is a minimal valid init.json, shown when the file is missing.
 const Example = `{
   "token": "your-personal-access-token",
@@ -64,10 +67,11 @@ func Load(path string) (Config, []Warning, error) {
 	if err != nil {
 		return Config{}, nil, fmt.Errorf("stat config file %s: %w", path, err)
 	}
-	if info.Mode().Perm()&0o077 != 0 {
+	perm := info.Mode().Perm()
+	if perm&groupOrOtherAccess != 0 {
 		warnings = append(warnings, Warning(fmt.Sprintf(
 			"config file %s is readable by other users (mode %04o); run: chmod 600 %s",
-			path, info.Mode().Perm(), path)))
+			path, perm, path)))
 	}
 
 	data, err := io.ReadAll(f)
