@@ -1,0 +1,25 @@
+{
+  "data": {
+    "server_knowledge": 105,
+    "plan": {
+      "id": "plan-1",
+      "name": "Household",
+      "last_modified_on": "2026-12-12T09:15:00Z",
+      "first_month": "2026-11-01",
+      "last_month": "2026-12-01",
+      "accounts": [],
+      "payees": [],
+      "category_groups": [],
+      "categories": [],
+      "months": [],
+      "transactions": [
+        {"id": "txn-grocer", "date": "2026-12-11", "amount": -54200, "memo": "Weekly shop", "cleared": "cleared", "approved": true, "flag_color": null, "account_id": "acct-checking", "payee_id": "payee-grocer", "category_id": "cat-groceries", "transfer_account_id": null, "transfer_transaction_id": null, "import_id": null, "deleted": false},
+        {"id": "txn-employer", "date": "2026-12-10", "amount": 2500000, "memo": "Paycheck", "cleared": "cleared", "approved": true, "flag_color": null, "account_id": "acct-checking", "payee_id": "payee-employer", "category_id": "cat-rta", "transfer_account_id": null, "transfer_transaction_id": null, "import_id": null, "deleted": true},
+        {"id": "txn-new", "date": "2026-12-12", "amount": -12500, "memo": null, "cleared": "uncleared", "approved": false, "flag_color": "blue", "account_id": "acct-checking", "payee_id": "payee-grocer", "category_id": "cat-groceries", "transfer_account_id": null, "transfer_transaction_id": null, "import_id": "YNAB:-12500:2026-12-12:1", "deleted": false}
+      ],
+      "subtransactions": [],
+      "scheduled_transactions": [],
+      "scheduled_subtransactions": []
+    }
+  }
+}
