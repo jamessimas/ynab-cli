@@ -186,11 +186,17 @@ func (c *Client) recordRateLimit(h string) {
 	if !ok {
 		return
 	}
-	used, err1 := strconv.Atoi(usedStr)
-	limit, err2 := strconv.Atoi(limitStr)
-	if err1 != nil || err2 != nil {
+
+	used, err := strconv.Atoi(usedStr)
+	if err != nil {
 		return
 	}
+
+	limit, err := strconv.Atoi(limitStr)
+	if err != nil {
+		return
+	}
+
 	c.mu.Lock()
 	c.rateUsed, c.rateLimit = used, limit
 	c.mu.Unlock()
