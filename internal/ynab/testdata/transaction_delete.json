@@ -1,0 +1,15 @@
+{
+  "data": {
+    "transaction": {
+      "id": "txn-1",
+      "date": "2026-12-11",
+      "amount": -54200,
+      "cleared": "uncleared",
+      "approved": true,
+      "account_id": "acct-checking",
+      "deleted": true,
+      "subtransactions": []
+    },
+    "server_knowledge": 206
+  }
+}

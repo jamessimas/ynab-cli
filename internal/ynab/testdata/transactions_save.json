@@ -1,0 +1,29 @@
+{
+  "data": {
+    "transaction_ids": ["txn-new"],
+    "transactions": [
+      {
+        "id": "txn-new",
+        "date": "2026-12-09",
+        "amount": -180000,
+        "memo": null,
+        "cleared": "cleared",
+        "approved": true,
+        "flag_color": null,
+        "account_id": "acct-checking",
+        "payee_id": "payee-costco",
+        "category_id": null,
+        "transfer_account_id": null,
+        "transfer_transaction_id": null,
+        "import_id": null,
+        "deleted": false,
+        "subtransactions": [
+          {"id": "sub-1", "transaction_id": "txn-new", "amount": -120000, "memo": "food", "payee_id": null, "category_id": "cat-groceries", "transfer_account_id": null, "deleted": false},
+          {"id": "sub-2", "transaction_id": "txn-new", "amount": -60000, "memo": null, "payee_id": null, "category_id": "cat-household", "transfer_account_id": null, "deleted": false}
+        ]
+      }
+    ],
+    "duplicate_import_ids": [],
+    "server_knowledge": 205
+  }
+}

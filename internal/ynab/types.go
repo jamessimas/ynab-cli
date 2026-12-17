@@ -107,6 +107,7 @@ type Month struct {
 // Transaction is a transaction as it appears in the plan export. A split
 // has its subtransactions in PlanDetail.SubTransactions. Cleared is one of
 // the Cleared* constants; FlagColor is a color name or "".
+// SubTransactions is set only in transaction write responses.
 type Transaction struct {
 	ID                    string `json:"id"`
 	Date                  string `json:"date"`
@@ -122,6 +123,8 @@ type Transaction struct {
 	TransferTransactionID string `json:"transfer_transaction_id,omitempty"`
 	ImportID              string `json:"import_id,omitempty"`
 	Deleted               bool   `json:"deleted"`
+
+	SubTransactions []SubTransaction `json:"subtransactions,omitempty"`
 }
 
 // SubTransaction is one line of a split transaction.
