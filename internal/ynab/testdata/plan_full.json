@@ -1,0 +1,63 @@
+{
+  "data": {
+    "server_knowledge": 100,
+    "plan": {
+      "id": "plan-1",
+      "name": "Household",
+      "last_modified_on": "2026-12-11T18:02:11Z",
+      "first_month": "2026-11-01",
+      "last_month": "2026-12-01",
+      "accounts": [
+        {"id": "acct-checking", "name": "Checking", "type": "checking", "on_budget": true, "closed": false, "note": null, "balance": 4156130, "cleared_balance": 4210330, "uncleared_balance": -54200, "transfer_payee_id": "payee-xfer-checking", "last_reconciled_at": "2026-11-30T12:00:00Z", "deleted": false},
+        {"id": "acct-savings", "name": "Savings", "type": "savings", "on_budget": true, "closed": false, "note": "Emergency fund", "balance": 500000, "cleared_balance": 500000, "uncleared_balance": 0, "transfer_payee_id": "payee-xfer-savings", "last_reconciled_at": null, "deleted": false}
+      ],
+      "payees": [
+        {"id": "payee-grocer", "name": "Grocer", "transfer_account_id": null, "deleted": false},
+        {"id": "payee-employer", "name": "Employer", "transfer_account_id": null, "deleted": false},
+        {"id": "payee-costco", "name": "Costco", "transfer_account_id": null, "deleted": false},
+        {"id": "payee-xfer-checking", "name": "Transfer : Checking", "transfer_account_id": "acct-checking", "deleted": false},
+        {"id": "payee-xfer-savings", "name": "Transfer : Savings", "transfer_account_id": "acct-savings", "deleted": false}
+      ],
+      "category_groups": [
+        {"id": "group-internal", "name": "Internal Master Category", "hidden": false, "internal": true, "deleted": false},
+        {"id": "group-everyday", "name": "Everyday", "hidden": false, "internal": false, "deleted": false}
+      ],
+      "categories": [
+        {"id": "cat-rta", "category_group_id": "group-internal", "name": "Inflow: Ready to Assign", "hidden": false, "internal": true, "note": null, "budgeted": 0, "activity": 2500000, "balance": 1820000, "deleted": false},
+        {"id": "cat-groceries", "category_group_id": "group-everyday", "name": "Groceries", "hidden": false, "internal": false, "note": null, "budgeted": 400000, "activity": -174200, "balance": 225800, "deleted": false},
+        {"id": "cat-household", "category_group_id": "group-everyday", "name": "Household", "hidden": false, "internal": false, "note": "Cleaning, paper", "budgeted": 100000, "activity": -60000, "balance": 40000, "deleted": false}
+      ],
+      "months": [
+        {
+          "month": "2026-11-01", "note": null, "income": 2500000, "budgeted": 450000, "activity": -380000, "to_be_budgeted": 2050000, "age_of_money": 21, "deleted": false,
+          "categories": [
+            {"id": "cat-rta", "category_group_id": "group-internal", "name": "Inflow: Ready to Assign", "hidden": false, "internal": true, "note": null, "budgeted": 0, "activity": 2500000, "balance": 2050000, "deleted": false},
+            {"id": "cat-groceries", "category_group_id": "group-everyday", "name": "Groceries", "hidden": false, "internal": false, "note": null, "budgeted": 350000, "activity": -350000, "balance": 0, "deleted": false},
+            {"id": "cat-household", "category_group_id": "group-everyday", "name": "Household", "hidden": false, "internal": false, "note": "Cleaning, paper", "budgeted": 100000, "activity": -30000, "balance": 70000, "deleted": false}
+          ]
+        },
+        {
+          "month": "2026-12-01", "note": "Holidays", "income": 2500000, "budgeted": 500000, "activity": -234200, "to_be_budgeted": 1820000, "age_of_money": 24, "deleted": false,
+          "categories": [
+            {"id": "cat-rta", "category_group_id": "group-internal", "name": "Inflow: Ready to Assign", "hidden": false, "internal": true, "note": null, "budgeted": 0, "activity": 2500000, "balance": 1820000, "deleted": false},
+            {"id": "cat-groceries", "category_group_id": "group-everyday", "name": "Groceries", "hidden": false, "internal": false, "note": null, "budgeted": 400000, "activity": -174200, "balance": 225800, "deleted": false},
+            {"id": "cat-household", "category_group_id": "group-everyday", "name": "Household", "hidden": false, "internal": false, "note": "Cleaning, paper", "budgeted": 100000, "activity": -60000, "balance": 40000, "deleted": false}
+          ]
+        }
+      ],
+      "transactions": [
+        {"id": "txn-grocer", "date": "2026-12-11", "amount": -54200, "memo": null, "cleared": "uncleared", "approved": false, "flag_color": "red", "account_id": "acct-checking", "payee_id": "payee-grocer", "category_id": "cat-groceries", "transfer_account_id": null, "transfer_transaction_id": null, "import_id": null, "deleted": false},
+        {"id": "txn-employer", "date": "2026-12-10", "amount": 2500000, "memo": "Paycheck", "cleared": "cleared", "approved": true, "flag_color": null, "account_id": "acct-checking", "payee_id": "payee-employer", "category_id": "cat-rta", "transfer_account_id": null, "transfer_transaction_id": null, "import_id": null, "deleted": false},
+        {"id": "txn-costco", "date": "2026-12-09", "amount": -180000, "memo": null, "cleared": "cleared", "approved": true, "flag_color": null, "account_id": "acct-checking", "payee_id": "payee-costco", "category_id": null, "transfer_account_id": null, "transfer_transaction_id": null, "import_id": null, "deleted": false},
+        {"id": "txn-xfer-out", "date": "2026-12-01", "amount": -500000, "memo": null, "cleared": "reconciled", "approved": true, "flag_color": null, "account_id": "acct-checking", "payee_id": "payee-xfer-savings", "category_id": null, "transfer_account_id": "acct-savings", "transfer_transaction_id": "txn-xfer-in", "import_id": null, "deleted": false},
+        {"id": "txn-xfer-in", "date": "2026-12-01", "amount": 500000, "memo": null, "cleared": "cleared", "approved": true, "flag_color": null, "account_id": "acct-savings", "payee_id": "payee-xfer-checking", "category_id": null, "transfer_account_id": "acct-checking", "transfer_transaction_id": "txn-xfer-out", "import_id": null, "deleted": false}
+      ],
+      "subtransactions": [
+        {"id": "sub-costco-1", "transaction_id": "txn-costco", "amount": -120000, "memo": "Food", "payee_id": null, "category_id": "cat-groceries", "transfer_account_id": null, "transfer_transaction_id": null, "deleted": false},
+        {"id": "sub-costco-2", "transaction_id": "txn-costco", "amount": -60000, "memo": null, "payee_id": null, "category_id": "cat-household", "transfer_account_id": null, "transfer_transaction_id": null, "deleted": false}
+      ],
+      "scheduled_transactions": [],
+      "scheduled_subtransactions": []
+    }
+  }
+}

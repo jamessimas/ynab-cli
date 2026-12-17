@@ -1,0 +1,9 @@
+{
+  "data": {
+    "plans": [
+      {"id": "plan-1", "name": "Household", "last_modified_on": "2026-12-11T18:02:11Z", "first_month": "2026-11-01", "last_month": "2026-12-01"},
+      {"id": "plan-2", "name": "Side business", "last_modified_on": "2026-10-02T08:00:00Z", "first_month": "2026-01-01", "last_month": "2026-10-01"}
+    ],
+    "default_plan": null
+  }
+}
