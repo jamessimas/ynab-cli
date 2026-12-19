@@ -60,21 +60,21 @@ type Patch struct {
 // NewTx is a transaction to create. PayeeName, when set, names a payee to
 // create on push. A split has SubTransactions and no CategoryID.
 type NewTx struct {
-	AccountID       string   `json:"account_id"`
-	Date            string   `json:"date"`
-	Amount          int64    `json:"amount"`
-	PayeeID         string   `json:"payee_id,omitempty"`
-	PayeeName       string   `json:"payee_name,omitempty"`
-	CategoryID      string   `json:"category_id,omitempty"`
-	Memo            string   `json:"memo,omitempty"`
-	Cleared         string   `json:"cleared"`
-	Approved        bool     `json:"approved"`
-	FlagColor       string   `json:"flag_color,omitempty"`
-	SubTransactions []NewSub `json:"subtransactions,omitempty"`
+	AccountID       string     `json:"account_id"`
+	Date            string     `json:"date"`
+	Amount          int64      `json:"amount"`
+	PayeeID         string     `json:"payee_id,omitempty"`
+	PayeeName       string     `json:"payee_name,omitempty"`
+	CategoryID      string     `json:"category_id,omitempty"`
+	Memo            string     `json:"memo,omitempty"`
+	Cleared         string     `json:"cleared"`
+	Approved        bool       `json:"approved"`
+	FlagColor       string     `json:"flag_color,omitempty"`
+	SubTransactions []NewSubTx `json:"subtransactions,omitempty"`
 }
 
-// NewSub is one line of a new split.
-type NewSub struct {
+// NewSubTx is one line of a new split.
+type NewSubTx struct {
 	Amount     int64  `json:"amount"`
 	PayeeID    string `json:"payee_id,omitempty"`
 	PayeeName  string `json:"payee_name,omitempty"`

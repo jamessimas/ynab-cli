@@ -146,7 +146,7 @@ func TestCreateShowsAtTop(t *testing.T) {
 
 func TestCreateSplit(t *testing.T) {
 	var l Log
-	l.Append(Op{Kind: Create, New: &NewTx{AccountID: "chk", Date: "2026-12-12", Amount: -3000, SubTransactions: []NewSub{
+	l.Append(Op{Kind: Create, New: &NewTx{AccountID: "chk", Date: "2026-12-12", Amount: -3000, SubTransactions: []NewSubTx{
 		{Amount: -1000, CategoryID: "c1"}, {Amount: -2000, CategoryID: "c2", Memo: "m"},
 	}}})
 	got := find(t, View(testStore(), &l, "chk"), "local-1")
