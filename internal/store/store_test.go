@@ -16,7 +16,13 @@ import (
 // fullPlan decodes the ynab package's full plan fixture.
 func fullPlan(t *testing.T) (ynab.PlanDetail, int64) {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join("..", "ynab", "testdata", "plan_full.json"))
+	return loadPlan(t, "plan_full.json")
+}
+
+// loadPlan decodes a plan fixture from the ynab package's testdata.
+func loadPlan(t *testing.T, name string) (ynab.PlanDetail, int64) {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("..", "ynab", "testdata", name))
 	require.NoError(t, err)
 	var resp struct {
 		Data struct {
