@@ -203,3 +203,90 @@ func byName(aName, bName, aID, bID string) int {
 		strings.Compare(aID, bID),
 	)
 }
+
+// Merge applies a delta plan export to the store and then sets
+// ServerKnowledge to sk. Every entity is upserted by id; entities marked
+// Deleted are removed. Subtransactions are merged by id into their parent's
+// set, so a delta that changes one line of a split keeps the others, and a
+// replaced split (old lines deleted, new lines created) ends with exactly the
+// new lines. Subtransactions whose parent is not in the store are ignored.
+// Applying the same delta twice gives the same store.
+func (s *Store) Merge(p ynab.PlanDetail, sk int64) {
+	upsert(s.accounts, p.Accounts, func(a ynab.Account) (string, bool) { return a.ID, a.Deleted })
+	upsert(s.payees, p.Payees, func(py ynab.Payee) (string, bool) { return py.ID, py.Deleted })
+	upsert(s.groups, p.CategoryGroups, func(g ynab.CategoryGroup) (string, bool) { return g.ID, g.Deleted })
+	upsert(s.categories, p.Categories, func(c ynab.Category) (string, bool) { return c.ID, c.Deleted })
+
+	for _, m := range p.Months {
+		key := monthKey(m.Month)
+		if m.Deleted {
+			delete(s.months, key)
+			continue
+		}
+		cats := slices.Clone(s.months[key].Categories)
+		m.Categories = mergeByID(cats, m.Categories,
+			func(c ynab.Category) (string, bool) { return c.ID, c.Deleted })
+		s.months[key] = m
+	}
+
+	for _, t := range p.Transactions {
+		if t.Deleted {
+			delete(s.transactions, t.ID)
+			continue
+		}
+		// The export carries subtransactions in a separate list; keep the
+		// set already held and merge the delta's lines below.
+		t.SubTransactions = slices.Clone(s.transactions[t.ID].SubTransactions)
+		s.transactions[t.ID] = t
+	}
+	subs := make(map[string][]ynab.SubTransaction)
+	for _, st := range p.SubTransactions {
+		subs[st.TransactionID] = append(subs[st.TransactionID], st)
+	}
+	for id, delta := range subs {
+		t, ok := s.transactions[id]
+		if !ok {
+			continue
+		}
+		t.SubTransactions = mergeByID(slices.Clone(t.SubTransactions), delta,
+			func(st ynab.SubTransaction) (string, bool) { return st.ID, st.Deleted })
+		s.transactions[id] = t
+	}
+
+	s.ServerKnowledge = sk
+}
+
+// upsert stores each live entity under its id and removes deleted ones.
+func upsert[T any](m map[string]T, delta []T, key func(T) (id string, deleted bool)) {
+	for _, v := range delta {
+		id, deleted := key(v)
+		if deleted {
+			delete(m, id)
+		} else {
+			m[id] = v
+		}
+	}
+}
+
+// mergeByID applies delta to list by id: changed entries are replaced in
+// place, new ones appended, deleted ones removed. The result is nil when
+// empty, matching a transaction without subtransactions.
+func mergeByID[T any](list, delta []T, key func(T) (id string, deleted bool)) []T {
+	for _, v := range delta {
+		id, deleted := key(v)
+		i := slices.IndexFunc(list, func(e T) bool { e2, _ := key(e); return e2 == id })
+		switch {
+		case deleted && i >= 0:
+			list = slices.Delete(list, i, i+1)
+		case deleted:
+		case i >= 0:
+			list[i] = v
+		default:
+			list = append(list, v)
+		}
+	}
+	if len(list) == 0 {
+		return nil
+	}
+	return list
+}
