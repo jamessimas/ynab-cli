@@ -1,6 +1,6 @@
 // Package stage holds the log of staged (not yet pushed) transaction edits
-// and the overlay view of the store with those edits applied. It is pure:
-// no I/O.
+// and the overlay view of the store with those edits applied, squashes the
+// log into API requests, and saves it to the state directory.
 package stage
 
 import (

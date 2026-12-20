@@ -11,8 +11,6 @@ import (
 	"github.com/jamessimas/ynab-cli/internal/ynab"
 )
 
-func ptr[T any](v T) *T { return &v }
-
 // testStore has two accounts: chk with t1 (cleared), t2 (uncleared),
 // t3 (reconciled), and sav with t4 (cleared).
 func testStore() *store.Store {
