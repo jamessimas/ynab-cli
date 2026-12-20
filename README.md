@@ -17,3 +17,9 @@ go install github.com/jamessimas/ynab-cli/cmd/ynab-cli@latest
 ```sh
 go test ./...
 ```
+
+UI views are compared to golden files under `testdata/`. After an intended UI change, rewrite them with:
+
+```sh
+go test ./internal/ui/... -update
+```

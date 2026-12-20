@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "plan_id": "plan-1",
+  "server_knowledge": 100,
+  "accounts": {
+    "chk": {"id": "chk", "name": "Checking", "type": "checking", "on_budget": true},
+    "sav": {"id": "sav", "name": "Savings", "type": "savings", "on_budget": true},
+    "visa": {"id": "visa", "name": "Visa", "type": "creditCard", "on_budget": true},
+    "house": {"id": "house", "name": "House", "type": "otherAsset", "on_budget": false},
+    "old": {"id": "old", "name": "Old Checking", "type": "checking", "on_budget": true, "closed": true}
+  },
+  "payees": {
+    "grocer": {"id": "grocer", "name": "Grocer"},
+    "employer": {"id": "employer", "name": "Employer"}
+  },
+  "category_groups": {},
+  "categories": {},
+  "months": {},
+  "transactions": {
+    "t1": {"id": "t1", "date": "2026-12-11", "amount": -54200, "cleared": "uncleared", "approved": true, "account_id": "chk", "payee_id": "grocer"},
+    "t2": {"id": "t2", "date": "2026-12-10", "amount": 2500000, "cleared": "cleared", "approved": true, "account_id": "chk", "payee_id": "employer"},
+    "t3": {"id": "t3", "date": "2026-12-01", "amount": 1710330, "cleared": "reconciled", "approved": true, "account_id": "chk"},
+    "t4": {"id": "t4", "date": "2026-12-05", "amount": 10000000, "cleared": "cleared", "approved": true, "account_id": "sav"},
+    "t5": {"id": "t5", "date": "2026-12-08", "amount": -180000, "cleared": "cleared", "approved": true, "account_id": "visa"},
+    "t6": {"id": "t6", "date": "2026-01-01", "amount": 350000000, "cleared": "cleared", "approved": true, "account_id": "house"}
+  }
+}
