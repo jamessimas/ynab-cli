@@ -1,0 +1,13 @@
+[38;5;245m  ⚑ Date       Payee           Category               Memo            Outflow   Inflow C[m
+[1m  [38;5;196m●[m [7m2026-12-11[m Grocer          Groceries              weekly shop       54.20          ·
+  [38;5;63m╭────────────╮[mmployer        Inflow: Ready to Assi…                         2,500.00 ✓
+ ▸[38;5;63m│[m ✕ Clear  0 [38;5;63m│[mostco Wholesa… (split)                                 180.00          ✓
+  [38;5;63m│[38;5;245m────────────[38;5;63m│[mrocer          Groceries              milk and a ve…    12.34          ✓
+  [38;5;63m│[39;1m ✓ Red    1 [38;5;63;22m│[mransfer : Sav…                                         500.00          ✓
+  [38;5;63m│[m [38;5;208m●[m Orange 2 [38;5;63m│[mtarting Balan… Inflow: Ready to Assi…                         1,710.33 R
+  [38;5;63m│[m [38;5;226m●[m Yellow 3 [38;5;63m│[m
+  [38;5;63m│[m [38;5;34m●[m Green  4 [38;5;63m│[m
+  [38;5;63m│[m [38;5;33m●[m Blue   5 [38;5;63m│[m
+  [38;5;63m│[m [38;5;129m●[m Purple 6 [38;5;63m│[m
+  [38;5;63m╰────────────╯[m
+

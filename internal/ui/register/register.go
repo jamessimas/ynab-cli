@@ -109,14 +109,15 @@ type Model struct {
 	width, height int
 	amountW       int
 
-	visual  bool
-	anchor  int      // vis index where visual mode started
-	confirm []string // ids waiting for a delete confirm
-	edit    *editor
-	pick    *picking
-	newID   string // a just-added row with no change saved yet
-	busy    bool   // a push is running; edits wait
-	rec     *reconcile.Model
+	visual   bool
+	anchor   int      // vis index where visual mode started
+	confirm  []string // ids waiting for a delete confirm
+	flagMenu bool     // the flag menu is open on the targets
+	edit     *editor
+	pick     *picking
+	newID    string // a just-added row with no change saved yet
+	busy     bool   // a push is running; edits wait
+	rec      *reconcile.Model
 
 	expanded map[string]bool // ids of split parents shown with their lines
 
@@ -219,9 +220,9 @@ func (m Model) Filters() string {
 }
 
 // CapturesInput reports whether every key should come here: while editing,
-// picking, typing a filter or answering a confirm.
+// picking, typing a filter, answering a confirm or choosing a flag.
 func (m Model) CapturesInput() bool {
-	return m.edit != nil || m.pick != nil || m.filtering || m.confirm != nil || m.rec != nil
+	return m.flagMenu || m.edit != nil || m.pick != nil || m.filtering || m.confirm != nil || m.rec != nil
 }
 
 // refresh rebuilds the rows from the store and log, keeping the cursor on
@@ -382,6 +383,8 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 		return m.reconcileKey(k)
 	case m.confirm != nil:
 		return m.confirmKey(k)
+	case m.flagMenu:
+		return m.flagMenuKey(k)
 	case m.pick != nil:
 		return m.pickKey(k)
 	case m.edit != nil:
@@ -418,7 +421,7 @@ func (m Model) normalKey(k tea.KeyPressMsg) (Model, tea.Cmd) {
 	case key.Matches(k, m.keys.Cleared):
 		return m.toggleCleared()
 	case key.Matches(k, m.keys.Flag):
-		return m.cycleFlag()
+		return m.openFlagMenu()
 	case key.Matches(k, m.keys.Approve):
 		return m.approve()
 	case key.Matches(k, m.keys.Delete):
