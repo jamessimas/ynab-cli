@@ -123,6 +123,7 @@ type Model struct {
 
 	filtering   bool
 	filterIn    textinput.Model
+	filterSel   bool // the old filter is selected: typing replaces it
 	filter      string
 	outstanding bool
 
