@@ -35,7 +35,7 @@ type phase int
 
 const (
 	phaseLoading  phase = iota // waiting for plans, the cache or a full load
-	phasePickPlan              // several plans and none chosen yet
+	phasePickPlan              // several plans and none chosen yet, or P
 	phaseError                 // startup failed; only quitting is possible
 	phaseReady                 // plan data is shown
 )
@@ -62,10 +62,11 @@ type Options struct {
 
 // Model is the root Bubble Tea model.
 type Model struct {
-	keys    KeyMap
-	help    help.Model
-	backend Backend
-	now     func() time.Time
+	keys       KeyMap
+	help       help.Model
+	backend    Backend
+	now        func() time.Time
+	dateFormat string
 
 	width, height int
 	phase         phase
@@ -83,6 +84,8 @@ type Model struct {
 	showHelp       bool
 	confirmQuit    bool
 	confirmUndoAll bool
+	confirmSwitch  bool
+	switching      bool // P is listing plans or showing the picker
 	pulling        bool // a background pull is running
 	pushing        bool // r is pushing and pulling; edits wait
 	status         Status
@@ -92,17 +95,18 @@ type Model struct {
 func New(opts Options) Model {
 	keys := DefaultKeyMap()
 	m := Model{
-		keys:    keys,
-		help:    help.New(),
-		backend: opts.Backend,
-		now:     opts.Now,
-		st:      opts.State,
-		log:     opts.Log,
+		keys:       keys,
+		help:       help.New(),
+		backend:    opts.Backend,
+		now:        opts.Now,
+		dateFormat: opts.DateFormat,
+		st:         opts.State,
+		log:        opts.Log,
 	}
 	if m.now == nil {
 		m.now = time.Now
 	}
-	m.tx = newTransactions(keys, opts.DateFormat, m.now)
+	m.tx = newTransactions(keys, m.dateFormat, m.now)
 	m.plan = newPlanScreen(keys, m.now)
 	if m.log == nil {
 		m.log = &stage.Log{}
@@ -173,6 +177,12 @@ func (m Model) handleKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m.logChanged()
 		}
 		return m, nil
+	case m.confirmSwitch:
+		m.confirmSwitch = false
+		if key.Matches(k, m.keys.Yes) {
+			return m.listPlansForSwitch()
+		}
+		return m, nil
 	case m.showHelp:
 		if key.Matches(k, m.keys.Help, m.keys.EditDiscard) {
 			m.showHelp = false
@@ -186,7 +196,7 @@ func (m Model) handleKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		return m, tea.Quit
-	case m.phase == phaseError:
+	case m.phase == phaseError, m.switching && m.phase == phaseReady:
 		return m, nil
 	case key.Matches(k, m.keys.Help):
 		m.showHelp = true
@@ -201,6 +211,8 @@ func (m Model) handleKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case key.Matches(k, m.keys.Plan):
 		m.active = screenPlan
 		return m, nil
+	case key.Matches(k, m.keys.SwitchPlan):
+		return m.switchPlanKey()
 	case key.Matches(k, m.keys.Undo, m.keys.UndoAll, m.keys.Refresh):
 		return m.syncKey(k)
 	}
@@ -308,6 +320,8 @@ func (m Model) render() string {
 		out = overlay(out, dialog("Quit", fmt.Sprintf("%d changes not pushed. Quit? y/n", m.log.Len())), m.width, m.height)
 	case m.confirmUndoAll:
 		out = overlay(out, dialog("Undo all", fmt.Sprintf("Undo all %d staged changes? y/n", m.log.Len())), m.width, m.height)
+	case m.confirmSwitch:
+		out = overlay(out, dialog("Switch plan", fmt.Sprintf("Switching plans discards %d staged changes. Continue? y/n", m.log.Len())), m.width, m.height)
 	case m.showHelp:
 		out = overlay(out, dialog("Keys", m.helpView()), m.width, m.height)
 	}

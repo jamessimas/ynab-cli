@@ -47,7 +47,7 @@ to `$XDG_CONFIG_HOME/ynab-cli/init.json` (by default `~/.config/ynab-cli/init.js
 | Key | Required | Meaning |
 | --- | --- | --- |
 | `token` | yes | Your YNAB personal access token. |
-| `plan` | no | `last-used` (the default) or a plan id. With several plans and none used yet, ynab-cli asks. |
+| `plan` | no | `last-used` (the default) or a plan id. With several plans and none used yet, ynab-cli asks. Press `P` to switch plans; with a plan id set here, the next start goes back to that plan. |
 | `date_format` | no | How dates are shown and typed, as a [Go time layout](https://pkg.go.dev/time#pkg-constants). Default `2006-01-02`; for example `01/02/2006` for US style. |
 
 Unknown keys are an error. The token gives full access to your YNAB data, so keep the file private:
@@ -99,6 +99,7 @@ API requests an hour; the status bar shows how many you have used.
 | `U` | Anywhere | Undo all staged changes, after a confirm |
 | `r` | Anywhere | Push staged changes, then pull |
 | `1` `2` | Anywhere | Transactions or Plan |
+| `P` | Anywhere | Switch plan. This clears the app's state: staged changes (after a confirm), the selected account and screen positions |
 | `?` | Anywhere | Help |
 | `Q` | Anywhere | Quit; asks first if changes are still staged |
 

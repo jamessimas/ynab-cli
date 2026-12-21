@@ -152,6 +152,7 @@ category groups with Assigned, Activity, Available; groups collapse), Reconcile 
 | `r` | Anywhere | Push staged changes, then pull deltas |
 | `E` | Register | Reconcile the account |
 | `1` `2` | Anywhere | Transactions or Plan |
+| `P` | Anywhere | Switch plan: picker, `esc` cancels. Choosing clears all app state (staged log after a confirm, account, screens) |
 | `?` | Anywhere | Help |
 | `Q` | Anywhere | Quit; warns if changes are still staged |
 
