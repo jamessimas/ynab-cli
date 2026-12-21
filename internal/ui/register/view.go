@@ -113,6 +113,9 @@ func (m Model) View(width, height int) string {
 	if m.pick != nil {
 		out = m.drawPicker(out, w, width, height)
 	}
+	if m.flagMenu {
+		out = m.drawFlagMenu(out, w, width, height)
+	}
 	if m.rec != nil {
 		box := m.rec.View(width)
 		out = compose(out, box, max(0, (width-lipgloss.Width(box))/2), max(0, (height-lipgloss.Height(box))/2), width, height)

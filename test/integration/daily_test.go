@@ -76,7 +76,7 @@ func TestDailyLoop(t *testing.T) {
 func TestPatchFailureKeepsOpsStaged(t *testing.T) {
 	e := newEnv(t).start()
 	e.srv.setFailPatch(true)
-	e.keys("c", "j", "f") // clear t1, flag t2: one PATCH
+	e.keys("c", "j", "f", "1") // clear t1, flag t2: one PATCH
 	before := len(e.srv.Requests())
 	e.keys("r")
 	reqs := e.since(before)

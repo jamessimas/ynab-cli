@@ -30,16 +30,16 @@ func TestRowActions(t *testing.T) {
 			want: []stage.Op{upd("t1", stage.Patch{Cleared: ptr("cleared")}), upd("t1", stage.Patch{Cleared: ptr("uncleared")})}},
 		{name: "c on reconciled does nothing", keys: []string{"G", "c"},
 			wantMsg: "reconciled rows can't be uncleared"},
-		{name: "f cycles from red to orange", keys: []string{"f"},
+		{name: "f then 2 flags orange", keys: []string{"f", "2"},
 			want: []stage.Op{upd("t1", stage.Patch{FlagColor: ptr("orange")})}},
-		{name: "f flags an unflagged row red", keys: []string{"j", "f"},
+		{name: "f then 1 flags an unflagged row red", keys: []string{"j", "f", "1"},
 			want: []stage.Op{upd("t2", stage.Patch{FlagColor: ptr("red")})}},
-		{name: "f after purple clears", keys: []string{"f", "f", "f", "f", "f", "f"},
-			want: []stage.Op{
-				upd("t1", stage.Patch{FlagColor: ptr("orange")}), upd("t1", stage.Patch{FlagColor: ptr("yellow")}),
-				upd("t1", stage.Patch{FlagColor: ptr("green")}), upd("t1", stage.Patch{FlagColor: ptr("blue")}),
-				upd("t1", stage.Patch{FlagColor: ptr("purple")}), upd("t1", stage.Patch{FlagColor: ptr("")}),
-			}},
+		{name: "f then 0 clears", keys: []string{"f", "0"},
+			want: []stage.Op{upd("t1", stage.Patch{FlagColor: ptr("")})}},
+		{name: "f then the current flag does nothing", keys: []string{"f", "1"}},
+		{name: "f then esc closes", keys: []string{"f", "esc", "j"}},
+		{name: "flag menu ignores other keys", keys: []string{"f", "j", "9", "6"},
+			want: []stage.Op{upd("t1", stage.Patch{FlagColor: ptr("purple")})}},
 		{name: "A approves", keys: []string{"j", "j", "j", "A"},
 			want: []stage.Op{upd("t4", stage.Patch{Approved: ptr(true)})}},
 		{name: "A on an approved row does nothing", keys: []string{"A"}},
@@ -48,7 +48,7 @@ func TestRowActions(t *testing.T) {
 		{name: "d then n cancels", keys: []string{"d", "n"}},
 		{name: "d then esc cancels", keys: []string{"d", "esc"}},
 		{name: "confirm ignores other keys", keys: []string{"d", "j"}, wantMsg: "Delete 1 transaction? y/n"},
-		{name: "flag cell acts like f", keys: []string{"h", "i"},
+		{name: "flag cell acts like f", keys: []string{"h", "i", "2"},
 			want: []stage.Op{upd("t1", stage.Patch{FlagColor: ptr("orange")})}},
 		{name: "cleared cell acts like c", keys: []string{"G", "k", "l", "l", "l", "l", "l", "l", "enter"},
 			want: []stage.Op{upd("t5", stage.Patch{Cleared: ptr("uncleared")})}},
@@ -88,6 +88,18 @@ func TestBusyBlocksEdits(t *testing.T) {
 	assert.Zero(t, x.log.Len())
 }
 
+func TestFlagMenu(t *testing.T) {
+	x := newTM(t, "chk").keys("f")
+	assert.True(t, x.m.CapturesInput(), "open")
+	x.keys("3")
+	assert.False(t, x.m.CapturesInput(), "a digit closes it")
+	assert.Equal(t, []stage.Op{upd("t1", stage.Patch{FlagColor: ptr("yellow")})}, x.log.Ops())
+
+	x = newTM(t, "chk").keys("j", "f", "esc")
+	assert.False(t, x.m.CapturesInput(), "esc closes it")
+	assert.Equal(t, "t2", x.curID())
+}
+
 func TestVisualExtend(t *testing.T) {
 	x := newTM(t, "chk").keys("j", "v", "j", "j")
 	assert.Equal(t, []string{"t2", "t3", "t4"}, rowIDs(x.m.targets()), "extends down")
@@ -123,10 +135,10 @@ func TestVisualBulk(t *testing.T) {
 		upd("t4", stage.Patch{Cleared: ptr("uncleared")}), upd("t5", stage.Patch{Cleared: ptr("uncleared")}),
 	}, x.log.Ops(), "reconciled rows are skipped")
 
-	x = newTM(t, "chk").keys("v", "j", "f")
+	x = newTM(t, "chk").keys("v", "j", "f", "2")
 	assert.Equal(t, []stage.Op{
 		upd("t1", stage.Patch{FlagColor: ptr("orange")}), upd("t2", stage.Patch{FlagColor: ptr("orange")}),
-	}, x.log.Ops(), "flag follows the first row")
+	}, x.log.Ops(), "bulk flag")
 
 	x = newTM(t, "chk").keys("v", "G", "A")
 	assert.Equal(t, []stage.Op{upd("t4", stage.Patch{Approved: ptr(true)})}, x.log.Ops())

@@ -98,7 +98,7 @@ func (m Model) startEdit(col int) (Model, tea.Cmd) {
 	case r == nil:
 		return m, nil
 	case col == colFlag:
-		return m.cycleFlag()
+		return m.openFlagMenu()
 	case col == colCleared:
 		return m.toggleCleared()
 	case !m.canEdit():

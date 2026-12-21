@@ -139,7 +139,7 @@ category groups with Assigned, Activity, Available; groups collapse), Reconcile 
 | `i` or `enter` | Register cell | Edit the cell. In edit: `enter` saves and leaves, `esc` discards and leaves (no confirm), `tab` saves and moves to the next cell |
 | `a` | Register | Add a transaction (new row at top, cursor on Date) |
 | `c` | Register | Toggle cleared |
-| `f` | Register | Cycle flag color |
+| `f` | Register | Flag menu: `0` clears, `1`-`6` pick a color, `esc` closes |
 | `A` | Register | Approve |
 | `d` | Register | Delete, after a confirm |
 | `v` | Register | Multi-select rows; then `c`, `A`, `f`, `d` act on all |

@@ -65,7 +65,7 @@ func TestSplitLinesStandForTheirTransaction(t *testing.T) {
 	assert.Equal(t, "t3/0", x.m.curKey(), "the cursor stays on the line")
 
 	x = newTM(t, "chk").at("t3", colDate).keys("enter").at("t2", colDate)
-	x.keys("v", "j", "j", "j", "f") // t2, t3 and both its lines
+	x.keys("v", "j", "j", "j", "f", "1") // t2, t3 and both its lines
 	assert.Equal(t, []stage.Op{
 		upd("t2", stage.Patch{FlagColor: ptr("red")}), upd("t3", stage.Patch{FlagColor: ptr("red")}),
 	}, x.log.Ops(), "nothing applies to t3 twice")
@@ -171,7 +171,7 @@ func TestExistingSplitLimitedEdits(t *testing.T) {
 	x := newTM(t, "chk")
 	x.log.Append(upd("t3", stage.Patch{Approved: ptr(false)})) // so A has something to do
 	x.m = x.m.SetData(x.m.store, x.log, "chk")
-	x.edit("t3", colMemo, "bulk", "enter").keys("f", "c", "A")
+	x.edit("t3", colMemo, "bulk", "enter").keys("f", "1", "c", "A")
 	data, err := json.Marshal(stage.Squash(x.log).Updates)
 	require.NoError(t, err)
 	assert.JSONEq(t, `[{"id":"t3","memo":"bulk","flag_color":"red","cleared":"uncleared","approved":true}]`, string(data))

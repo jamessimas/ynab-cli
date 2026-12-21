@@ -49,7 +49,7 @@ func TestUndo(t *testing.T) {
 	b := &fakeBackend{}
 	d := started(b)
 	before := d.view()
-	d.keys("c", "j", "f")
+	d.keys("c", "j", "f", "1")
 	require.Equal(t, 2, d.m.log.Len())
 
 	d.keys("u")
@@ -68,7 +68,7 @@ func TestUndo(t *testing.T) {
 
 func TestUndoAll(t *testing.T) {
 	b := &fakeBackend{}
-	d := started(b).keys("c", "j", "f", "U")
+	d := started(b).keys("c", "j", "f", "1", "U")
 	assert.True(t, d.m.confirmUndoAll)
 	golden.Assert(t, "undo_all_confirm", d.view())
 
@@ -86,7 +86,7 @@ func TestUndoAll(t *testing.T) {
 
 func TestRefresh(t *testing.T) {
 	b := &fakeBackend{failIDs: map[string]bool{"t2": true}}
-	d := started(b).send(tea.WindowSizeMsg{Width: 140, Height: 30}).keys("c", "j", "f")
+	d := started(b).send(tea.WindowSizeMsg{Width: 140, Height: 30}).keys("c", "j", "f", "1")
 	require.Equal(t, 2, d.m.log.Len())
 
 	m, cmd := d.m.Update(press("r"))

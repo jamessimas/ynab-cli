@@ -46,7 +46,7 @@ func DefaultKeyMap() KeyMap {
 		Edit:         b([]string{"i", "enter"}, "i enter", "edit cell / expand split"),
 		Add:          b([]string{"a"}, "a", "add transaction"),
 		Cleared:      b([]string{"c"}, "c", "toggle cleared"),
-		Flag:         b([]string{"f"}, "f", "cycle flag"),
+		Flag:         b([]string{"f"}, "f", "set flag"),
 		Approve:      b([]string{"A"}, "A", "approve"),
 		Delete:       b([]string{"d"}, "d", "delete"),
 		Select:       b([]string{"v"}, "v", "multi-select"),

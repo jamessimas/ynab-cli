@@ -9,9 +9,6 @@ import (
 	"github.com/jamessimas/ynab-cli/internal/stage"
 )
 
-// flagCycle is the order f steps through; "" is no flag.
-var flagCycle = []string{"", "red", "orange", "yellow", "green", "blue", "purple"}
-
 // targets returns the rows an action applies to: the selection in visual
 // mode, else the cursor row. A split's lines are not targets themselves:
 // they stand for their transaction, once.
@@ -81,27 +78,6 @@ func (m Model) toggleCleared() (Model, tea.Cmd) {
 	}
 	if len(ops) == 0 && anyRow(rows, func(r *row) bool { return r.cleared == reconciled }) {
 		m.setMsg("reconciled rows can't be uncleared", false)
-	}
-	return m, m.stage(ops...)
-}
-
-// cycleFlag sets the targets to the flag after the first target's flag.
-func (m Model) cycleFlag() (Model, tea.Cmd) {
-	rows := m.targets()
-	if len(rows) == 0 || !m.canEdit() {
-		return m, nil
-	}
-	next := flagCycle[0]
-	for i, f := range flagCycle {
-		if f == rows[0].flag {
-			next = flagCycle[(i+1)%len(flagCycle)]
-		}
-	}
-	var ops []stage.Op
-	for _, r := range rows {
-		if r.flag != next {
-			ops = append(ops, update(r.id, stage.Patch{FlagColor: &next}))
-		}
 	}
 	return m, m.stage(ops...)
 }
