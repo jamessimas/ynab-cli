@@ -117,15 +117,11 @@ func TestEditTabMoves(t *testing.T) {
 }
 
 func TestEditSplitBlocked(t *testing.T) {
-	for _, col := range []int{colDate, colOutflow, colInflow} {
+	for _, col := range []int{colDate, colPayee, colCategory, colOutflow, colInflow} {
 		x := newTM(t, "chk").at("t3", col).keys("i")
 		assert.Nil(t, x.m.edit)
-		assert.Equal(t, "split amounts can't be edited", x.msg())
-	}
-	for _, col := range []int{colPayee, colCategory} {
-		x := newTM(t, "chk").at("t3", col).keys("i")
 		assert.Nil(t, x.m.pick)
-		assert.Equal(t, "split payee/category can't be edited", x.msg())
+		assert.Equal(t, "split amounts can't be edited", x.msg())
 	}
 	x := newTM(t, "chk").edit("t3", colMemo, "m", "tab")
 	assert.Nil(t, x.m.edit, "tab skips the blocked cells after memo")
@@ -274,7 +270,8 @@ func TestFilter(t *testing.T) {
 		want []string
 		desc string
 	}{
-		{name: "payee", keys: []string{"/"}, text: "grocer", want: []string{"t1", "t4"}, desc: `filter "grocer"`},
+		{name: "payee", keys: []string{"/"}, text: "grocer", want: []string{"t1", "t3", "t4"}, desc: `filter "grocer"`},
+		{name: "a split matches on its lines", keys: []string{"/"}, text: "fuel", want: []string{"t3"}, desc: `filter "fuel"`},
 		{name: "case-insensitive", keys: []string{"/"}, text: "EMPLOY", want: []string{"t2"}, desc: `filter "EMPLOY"`},
 		{name: "category", keys: []string{"/"}, text: "ready", want: []string{"t2", "t6"}, desc: `filter "ready"`},
 		{name: "memo", keys: []string{"/"}, text: "milk", want: []string{"t4"}, desc: `filter "milk"`},

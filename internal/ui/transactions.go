@@ -40,6 +40,7 @@ func newTransactions(keys KeyMap, dateFormat string, now func() time.Time) trans
 			Top: keys.Top, Bottom: keys.Bottom, HalfDown: keys.HalfDown, HalfUp: keys.HalfUp,
 			Edit: keys.Edit, Add: keys.Add, Cleared: keys.Cleared, Flag: keys.Flag,
 			Approve: keys.Approve, Delete: keys.Delete, Select: keys.Select,
+			Split: keys.Split, Reconcile: keys.Reconcile,
 			Filter: keys.Filter, Outstanding: keys.Outstanding,
 			Save: keys.EditSave, Discard: keys.EditDiscard, Next: keys.EditNext,
 			Yes: keys.Yes, No: keys.No,

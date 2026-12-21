@@ -5,6 +5,9 @@
 package register
 
 import (
+	"fmt"
+	"maps"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,6 +18,7 @@ import (
 	"github.com/jamessimas/ynab-cli/internal/money"
 	"github.com/jamessimas/ynab-cli/internal/stage"
 	"github.com/jamessimas/ynab-cli/internal/store"
+	"github.com/jamessimas/ynab-cli/internal/ui/reconcile"
 )
 
 // Cleared values, as the YNAB API spells them. The ui packages do not
@@ -49,6 +53,7 @@ type Keys struct {
 	Top, Bottom, HalfDown, HalfUp key.Binding
 	Edit, Add, Cleared, Flag      key.Binding
 	Approve, Delete, Select       key.Binding
+	Split, Reconcile              key.Binding
 	Filter, Outstanding           key.Binding
 	Save, Discard, Next           key.Binding
 	Yes, No                       key.Binding
@@ -60,10 +65,16 @@ type ChangedMsg struct{}
 
 func changed() tea.Msg { return ChangedMsg{} }
 
-// row is one transaction as displayed, with the raw values edits need.
+// row is one transaction as displayed, with the raw values edits need, or
+// one line of a split (a child row). A child row has its transaction's id;
+// key tells rows apart.
 type row struct {
+	key                     string // id, or "id/n" for line n of a split
 	id                      string
-	date                    string // display format
+	child                   bool
+	sub                     int              // a child's line number
+	lines                   []stage.NewSubTx // a split parent's lines
+	date                    string           // display format
 	payee, category, memo   string
 	outflow, inflow         string // formatted, "" when zero
 	cleared, flag           string
@@ -105,6 +116,9 @@ type Model struct {
 	pick    *picking
 	newID   string // a just-added row with no change saved yet
 	busy    bool   // a push is running; edits wait
+	rec     *reconcile.Model
+
+	expanded map[string]bool // ids of split parents shown with their lines
 
 	filtering   bool
 	filterIn    textinput.Model
@@ -181,7 +195,16 @@ func (m Model) ClearMessage() Model {
 func (m Model) Len() int { return len(m.vis) }
 
 // Message returns the last action's message and whether it is an error.
-func (m Model) Message() (string, bool) { return m.msg, m.msgErr }
+// With no message, on a new split that doesn't add up, it shows the amount
+// left to assign.
+func (m Model) Message() (string, bool) {
+	if m.msg == "" {
+		if rem := m.remaining(); rem != 0 {
+			return fmt.Sprintf("split: %s left to assign", money.Format(money.Milli(rem))), false
+		}
+	}
+	return m.msg, m.msgErr
+}
 
 // Filters describes the active filters for the status bar, or "".
 func (m Model) Filters() string {
@@ -198,19 +221,19 @@ func (m Model) Filters() string {
 // CapturesInput reports whether every key should come here: while editing,
 // picking, typing a filter or answering a confirm.
 func (m Model) CapturesInput() bool {
-	return m.edit != nil || m.pick != nil || m.filtering || m.confirm != nil
+	return m.edit != nil || m.pick != nil || m.filtering || m.confirm != nil || m.rec != nil
 }
 
 // refresh rebuilds the rows from the store and log, keeping the cursor on
 // the same transaction when it is still shown.
 func (m *Model) refresh() {
-	id := m.curID()
+	at := m.curKey()
 	m.ov = stage.View(m.store, m.log, m.account)
-	m.rows = make([]row, len(m.ov.Transactions))
+	m.rows = make([]row, 0, len(m.ov.Transactions))
 	m.amountW = len(headers[colOutflow])
-	for i, t := range m.ov.Transactions {
+	for _, t := range m.ov.Transactions {
 		r := row{
-			id: t.ID, memo: t.Memo, cleared: t.Cleared, flag: t.FlagColor,
+			key: t.ID, id: t.ID, memo: t.Memo, cleared: t.Cleared, flag: t.FlagColor,
 			approved: t.Approved, split: len(t.SubTransactions) > 0,
 			staged: m.ov.Staged[t.ID], amount: t.Amount, accountID: t.AccountID,
 			payeeID: t.PayeeID, categoryID: t.CategoryID, isoDate: t.Date,
@@ -227,41 +250,79 @@ func (m *Model) refresh() {
 		if r.split {
 			r.category = "(split)"
 		}
-		out, in := money.SplitFlow(money.Milli(t.Amount))
-		if out != 0 {
-			r.outflow = money.Format(out)
+		m.setAmount(&r, t.Amount)
+		search := []string{r.payee, r.category, r.memo, r.outflow, r.inflow}
+		children := make([]row, 0, len(t.SubTransactions))
+		for i, st := range t.SubTransactions {
+			r.lines = append(r.lines, stage.NewSubTx{
+				Amount: st.Amount, PayeeID: st.PayeeID, CategoryID: st.CategoryID, Memo: st.Memo,
+			})
+			c := row{
+				key: t.ID + "/" + strconv.Itoa(i), id: t.ID, child: true, sub: i,
+				memo: st.Memo, amount: st.Amount, accountID: t.AccountID, staged: r.staged,
+				payeeID: st.PayeeID, categoryID: st.CategoryID, category: m.cats[st.CategoryID],
+			}
+			if st.PayeeID != "" && st.PayeeID != t.PayeeID {
+				c.payee = m.payees[st.PayeeID].name
+			}
+			m.setAmount(&c, st.Amount)
+			search = append(search, c.payee, c.category, c.memo, c.outflow, c.inflow)
+			children = append(children, c)
 		}
-		if in != 0 {
-			r.inflow = money.Format(in)
-		}
-		m.amountW = max(m.amountW, len(r.outflow), len(r.inflow))
-		r.search = strings.ToLower(strings.Join([]string{r.payee, r.category, r.memo, r.outflow, r.inflow}, "\x00"))
-		m.rows[i] = r
+		r.search = strings.ToLower(strings.Join(search, "\x00"))
+		m.rows = append(m.rows, r)
+		m.rows = append(m.rows, children...)
 	}
-	m.applyFilters(id)
+	m.applyFilters(at)
 }
 
-// applyFilters recomputes the visible rows and puts the cursor on id, or
-// keeps its position when id is gone.
-func (m *Model) applyFilters(id string) {
+// setAmount sets r's amount and its Outflow and Inflow texts.
+func (m *Model) setAmount(r *row, amount int64) {
+	r.amount = amount
+	out, in := money.SplitFlow(money.Milli(amount))
+	if out != 0 {
+		r.outflow = money.Format(out)
+	}
+	if in != 0 {
+		r.inflow = money.Format(in)
+	}
+	m.amountW = max(m.amountW, len(r.outflow), len(r.inflow))
+}
+
+// applyFilters recomputes the visible rows and puts the cursor on the row
+// with key at. A split's lines follow their parent, shown when it is expanded.
+func (m *Model) applyFilters(at string) {
 	q := strings.ToLower(m.filter)
 	m.vis = m.vis[:0:0]
+	shown := false // whether the last parent row passed
 	for i := range m.rows {
 		r := &m.rows[i]
-		if r.local() || ((!m.outstanding || r.cleared == uncleared || !r.approved) &&
-			(q == "" || strings.Contains(r.search, q))) {
+		if r.child {
+			if shown && m.expanded[r.id] {
+				m.vis = append(m.vis, i)
+			}
+			continue
+		}
+		shown = r.local() || ((!m.outstanding || r.cleared == uncleared || !r.approved) &&
+			(q == "" || strings.Contains(r.search, q)))
+		if shown {
 			m.vis = append(m.vis, i)
 		}
 	}
-	m.moveTo(id)
+	m.moveTo(at)
 }
 
-// moveTo puts the cursor on the row with id, or clamps it when not shown.
-func (m *Model) moveTo(id string) {
-	for vi, i := range m.vis {
-		if m.rows[i].id == id {
-			m.cur = vi
-			break
+// moveTo puts the cursor on the row with key at, or on its parent when at is
+// a split line that is not shown. Otherwise the cursor keeps its position,
+// clamped to the rows shown.
+func (m *Model) moveTo(at string) {
+	parent, _, _ := strings.Cut(at, "/")
+	found := false
+	for _, k := range []string{at, parent} {
+		for vi, i := range m.vis {
+			if !found && m.rows[i].key == k {
+				m.cur, found = vi, true
+			}
 		}
 	}
 	m.cur = max(0, min(m.cur, len(m.vis)-1))
@@ -280,6 +341,13 @@ func (m *Model) curRow() *row {
 func (m *Model) curID() string {
 	if r := m.curRow(); r != nil {
 		return r.id
+	}
+	return ""
+}
+
+func (m *Model) curKey() string {
+	if r := m.curRow(); r != nil {
+		return r.key
 	}
 	return ""
 }
@@ -310,6 +378,8 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	}
 	m.msg, m.msgErr = "", false
 	switch {
+	case m.rec != nil:
+		return m.reconcileKey(k)
 	case m.confirm != nil:
 		return m.confirmKey(k)
 	case m.pick != nil:
@@ -352,14 +422,20 @@ func (m Model) normalKey(k tea.KeyPressMsg) (Model, tea.Cmd) {
 	case key.Matches(k, m.keys.Approve):
 		return m.approve()
 	case key.Matches(k, m.keys.Delete):
-		return m.askDelete(), nil
+		return m.askDelete()
 	case key.Matches(k, m.keys.Outstanding):
 		m.outstanding = !m.outstanding
-		m.applyFilters(m.curID())
+		m.applyFilters(m.curKey())
 	case key.Matches(k, m.keys.Filter):
 		return m.openFilter(), nil
 	case m.visual:
 		// Editing and adding wait until visual mode ends.
+	case key.Matches(k, m.keys.Save) && m.curRow() != nil && m.curRow().split:
+		m.toggleSplit()
+	case key.Matches(k, m.keys.Split):
+		return m.split()
+	case key.Matches(k, m.keys.Reconcile):
+		return m.startReconcile(), nil
 	case key.Matches(k, m.keys.Edit):
 		return m.startEdit(m.col)
 	case key.Matches(k, m.keys.Add):
@@ -368,6 +444,23 @@ func (m Model) normalKey(k tea.KeyPressMsg) (Model, tea.Cmd) {
 	m.cur = max(0, min(m.cur, len(m.vis)-1))
 	m.scroll()
 	return m, nil
+}
+
+// toggleSplit expands or collapses the split under the cursor.
+func (m *Model) toggleSplit() {
+	r := m.curRow()
+	m.setExpanded(r.id, !m.expanded[r.id])
+	m.applyFilters(r.key)
+}
+
+// setExpanded expands or collapses split id. Models are values, so the map
+// is copied rather than changed in place.
+func (m *Model) setExpanded(id string, v bool) {
+	m.expanded = maps.Clone(m.expanded)
+	if m.expanded == nil {
+		m.expanded = make(map[string]bool)
+	}
+	m.expanded[id] = v
 }
 
 // setMsg shows text in the status bar until the next key.

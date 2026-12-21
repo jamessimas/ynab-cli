@@ -145,3 +145,16 @@ func TestRegisterMessagesInStatusBar(t *testing.T) {
 	d.keys("d")
 	assert.Contains(t, d.view(), "Delete 1 transaction? y/n")
 }
+
+func TestPushBlockedByUnbalancedSplit(t *testing.T) {
+	l := &stage.Log{}
+	l.Append(stage.Op{Kind: stage.Create, New: &stage.NewTx{
+		AccountID: "chk", Date: "2026-12-01", Amount: -10_000, Cleared: "uncleared",
+		SubTransactions: []stage.NewSubTx{{Amount: -4_000}},
+	}})
+	b := &fakeBackend{cacheDir: "testdata"}
+	d := start(Options{Backend: b, State: stateFor("plan-1", "chk"), Log: l}).keys("r")
+	assert.False(t, d.m.pushing)
+	assert.NotContains(t, b.calls, "Refresh", "nothing is sent")
+	assert.Contains(t, d.view(), "push blocked: -6.00 left in a split")
+}

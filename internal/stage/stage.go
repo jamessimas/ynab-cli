@@ -44,7 +44,9 @@ type Op struct {
 
 // Patch holds the changed fields of an update. Nil fields are unchanged.
 // PayeeName names a payee to create on push and replaces PayeeID.
-// FlagColor "" clears the flag.
+// FlagColor "" clears the flag. SubTransactions replaces the lines of a
+// staged create's split; it only applies to staged creates and is never
+// sent in an update, as the API cannot change an existing split's lines.
 type Patch struct {
 	Date       *string `json:"date,omitempty"`
 	Amount     *int64  `json:"amount,omitempty"`
@@ -55,6 +57,8 @@ type Patch struct {
 	Cleared    *string `json:"cleared,omitempty"`
 	Approved   *bool   `json:"approved,omitempty"`
 	FlagColor  *string `json:"flag_color,omitempty"`
+
+	SubTransactions *[]NewSubTx `json:"subtransactions,omitempty"`
 }
 
 // NewTx is a transaction to create. PayeeName, when set, names a payee to
@@ -236,8 +240,16 @@ func (n *NewTx) transaction(id string) ynab.Transaction {
 	if n.PayeeName != "" {
 		t.PayeeID = ""
 	}
-	for i, sub := range n.SubTransactions {
-		t.SubTransactions = append(t.SubTransactions, ynab.SubTransaction{
+	t.SubTransactions = subTransactions(id, n.SubTransactions)
+	return t
+}
+
+// subTransactions turns the lines of a staged split into the
+// subtransactions shown for transaction id.
+func subTransactions(id string, subs []NewSubTx) []ynab.SubTransaction {
+	var out []ynab.SubTransaction
+	for i, sub := range subs {
+		out = append(out, ynab.SubTransaction{
 			ID:            id + "-" + strconv.Itoa(i),
 			TransactionID: id,
 			Amount:        sub.Amount,
@@ -246,7 +258,7 @@ func (n *NewTx) transaction(id string) ynab.Transaction {
 			CategoryID:    sub.CategoryID,
 		})
 	}
-	return t
+	return out
 }
 
 // apply merges the patch into t. A payee name replaces the payee id and is
@@ -259,6 +271,9 @@ func (p Patch) apply(t *ynab.Transaction, names map[string]string) {
 	set(&t.Cleared, p.Cleared)
 	set(&t.Approved, p.Approved)
 	set(&t.FlagColor, p.FlagColor)
+	if p.SubTransactions != nil && IsLocal(t.ID) {
+		t.SubTransactions = subTransactions(t.ID, *p.SubTransactions)
+	}
 	if p.PayeeID != nil {
 		t.PayeeID = *p.PayeeID
 		delete(names, t.ID)

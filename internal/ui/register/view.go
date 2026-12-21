@@ -32,6 +32,9 @@ var (
 // gutter is the staged marker and the split marker before the Flag column.
 const gutter = 2
 
+// childIndent starts the Payee and Category of a split's line.
+const childIndent = "  "
+
 // widths lays the columns out in width cells. Columns are separated by one
 // space. Memo and Payee shrink first, together, then Category, in two
 // rounds of minimums; past that all three shrink to nothing.
@@ -110,6 +113,10 @@ func (m Model) View(width, height int) string {
 	if m.pick != nil {
 		out = m.drawPicker(out, w, width, height)
 	}
+	if m.rec != nil {
+		box := m.rec.View(width)
+		out = compose(out, box, max(0, (width-lipgloss.Width(box))/2), max(0, (height-lipgloss.Height(box))/2), width, height)
+	}
 	return out
 }
 
@@ -120,11 +127,19 @@ func (m Model) renderRow(vi int, w [numCols]int, width int) string {
 		colDate: r.date, colPayee: r.payee, colCategory: r.category, colMemo: r.memo,
 		colOutflow: r.outflow, colInflow: r.inflow, colCleared: clearedMarks[r.cleared],
 	}
+	if r.child {
+		// A split's line shows under its parent, indented, with only what
+		// a line has.
+		texts[colDate], texts[colCleared] = "", ""
+		texts[colPayee], texts[colCategory] = childIndent+r.payee, childIndent+r.category
+	}
 	isCur := vi == m.cur
 	selected := m.visual && vi >= min(m.anchor, m.cur) && vi <= max(m.anchor, m.cur)
 
 	var b strings.Builder
 	switch {
+	case r.child:
+		b.WriteString(" ")
 	case r.staged && !selected:
 		b.WriteString(stagedMark)
 	case r.staged:
@@ -132,9 +147,12 @@ func (m Model) renderRow(vi int, w [numCols]int, width int) string {
 	default:
 		b.WriteString(" ")
 	}
-	if r.split {
+	switch {
+	case r.split && m.expanded[r.id]:
+		b.WriteString("▾")
+	case r.split:
 		b.WriteString("▸")
-	} else {
+	default:
 		b.WriteString(" ")
 	}
 	for c := range numCols {
@@ -193,6 +211,11 @@ func (m Model) drawPicker(base string, w [numCols]int, width, height int) string
 	if bh := m.pick.p.Height(); y+bh > height {
 		y = max(0, y-bh-1)
 	}
+	return compose(base, box, x, y, width, height)
+}
+
+// compose draws box on top of base at x, y.
+func compose(base, box string, x, y, width, height int) string {
 	c := lipgloss.NewCanvas(width, height)
 	c.Compose(lipgloss.NewCompositor(
 		lipgloss.NewLayer(base),

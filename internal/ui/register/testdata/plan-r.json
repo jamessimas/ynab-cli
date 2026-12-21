@@ -40,7 +40,7 @@
     "t3": {"id": "t3", "date": "2026-12-09", "amount": -180000, "cleared": "cleared", "approved": true, "account_id": "chk", "payee_id": "costco",
       "subtransactions": [
         {"id": "s1", "transaction_id": "t3", "amount": -100000, "category_id": "groceries"},
-        {"id": "s2", "transaction_id": "t3", "amount": -80000, "category_id": "gas"}
+        {"id": "s2", "transaction_id": "t3", "amount": -80000, "category_id": "gas", "payee_id": "grocer", "memo": "fuel"}
       ]},
     "t4": {"id": "t4", "date": "2026-12-05", "amount": -12340, "memo": "milk and a very long memo that will not fit", "cleared": "cleared", "approved": false, "account_id": "chk", "payee_id": "grocer", "category_id": "groceries"},
     "t5": {"id": "t5", "date": "2026-11-28", "amount": -500000, "cleared": "cleared", "approved": true, "account_id": "chk", "payee_id": "tsav", "transfer_account_id": "sav", "transfer_transaction_id": "t7"},

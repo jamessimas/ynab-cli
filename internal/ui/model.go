@@ -220,6 +220,11 @@ func (m Model) syncKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case key.Matches(k, m.keys.UndoAll):
 		m.confirmUndoAll = true
 	default:
+		reg, ok := m.tx.reg.CheckPush()
+		m.tx.reg = reg
+		if !ok {
+			return m, nil
+		}
 		m.pushing, m.status.Err = true, ""
 		m.tx.reg = m.tx.reg.SetBusy(true)
 		return m, m.refresh()

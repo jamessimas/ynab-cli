@@ -1,6 +1,10 @@
 package stage
 
-import "github.com/jamessimas/ynab-cli/internal/ynab"
+import (
+	"slices"
+
+	"github.com/jamessimas/ynab-cli/internal/ynab"
+)
 
 // Batch is a log squashed into the fewest API requests: one POST of
 // Creates, one PATCH of Updates and one DELETE per entry of Deletes.
@@ -118,6 +122,7 @@ func (p Patch) merge(q Patch) Patch {
 	replace(&p.Cleared, q.Cleared)
 	replace(&p.Approved, q.Approved)
 	replace(&p.FlagColor, q.FlagColor)
+	replace(&p.SubTransactions, q.SubTransactions)
 	if q.PayeeID != nil {
 		p.PayeeID, p.PayeeName = q.PayeeID, nil
 	}
@@ -143,6 +148,9 @@ func (p Patch) applyNew(n *NewTx) {
 	set(&n.Cleared, p.Cleared)
 	set(&n.Approved, p.Approved)
 	set(&n.FlagColor, p.FlagColor)
+	if p.SubTransactions != nil {
+		n.SubTransactions = slices.Clone(*p.SubTransactions)
+	}
 	if p.PayeeID != nil {
 		n.PayeeID, n.PayeeName = *p.PayeeID, ""
 	}
@@ -152,7 +160,8 @@ func (p Patch) applyNew(n *NewTx) {
 }
 
 // save turns a patch into an update body carrying only the changed fields.
-// An emptied category is not sent: the API takes no empty id, and the only
+// SubTransactions is never sent: the API cannot change an existing split's
+// lines, and only staged creates have them. An emptied category is not sent: the API takes no empty id, and the only
 // way the UI empties one is a transfer between plan accounts, which YNAB
 // leaves uncategorized itself.
 func (p Patch) save() ynab.SaveTransaction {

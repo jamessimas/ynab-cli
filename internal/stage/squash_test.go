@@ -167,3 +167,22 @@ func TestSquashEmptyCategoryNotSent(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, `[{"id":"t1","payee_id":"tsav"}]`, string(data))
 }
+
+func TestSquashSplitLinesPatch(t *testing.T) {
+	var l Log
+	l.Append(Op{Kind: Create, New: &NewTx{AccountID: "chk", Date: "2026-12-12", Amount: -3000, CategoryID: "c1"}})
+	one := []NewSubTx{{Amount: -3000, CategoryID: "c1"}}
+	two := []NewSubTx{{Amount: -1000, CategoryID: "c1"}, {Amount: -2000, CategoryID: "c2"}}
+	l.Append(Op{Kind: Update, TxID: "local-1", Fields: Patch{CategoryID: ptr(""), SubTransactions: &one}})
+	l.Append(Op{Kind: Update, TxID: "local-1", Fields: Patch{SubTransactions: &two}})
+	l.Append(Op{Kind: Update, TxID: "t1", Fields: Patch{Memo: ptr("x"), SubTransactions: &two}})
+	b := Squash(&l)
+	require.Len(t, b.Creates, 1)
+	assert.Nil(t, b.Creates[0].CategoryID)
+	assert.Equal(t, []ynab.SaveSubTransaction{
+		{Amount: -1000, CategoryID: ptr("c1")}, {Amount: -2000, CategoryID: ptr("c2")},
+	}, b.Creates[0].SubTransactions)
+	data, err := json.Marshal(b.Updates)
+	require.NoError(t, err)
+	assert.JSONEq(t, `[{"id":"t1","memo":"x"}]`, string(data), "lines are never sent in an update")
+}

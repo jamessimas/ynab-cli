@@ -301,3 +301,20 @@ func TestBalancesReflectClearedToggles(t *testing.T) {
 		})
 	}
 }
+
+func TestUpdateSplitLinesOfCreate(t *testing.T) {
+	var l Log
+	l.Append(Op{Kind: Create, New: &NewTx{AccountID: "chk", Date: "2026-12-12", Amount: -3000, CategoryID: "c1"}})
+	subs := []NewSubTx{{Amount: -1000, CategoryID: "c1"}, {Amount: -2000, Memo: "m"}}
+	l.Append(Op{Kind: Update, TxID: "local-1", Fields: Patch{CategoryID: ptr(""), SubTransactions: &subs}})
+	// Lines on an existing transaction are ignored.
+	l.Append(Op{Kind: Update, TxID: "t1", Fields: Patch{SubTransactions: &subs}})
+	o := View(testStore(), &l, "chk")
+	got := find(t, o, "local-1")
+	assert.Empty(t, got.CategoryID)
+	assert.Equal(t, []ynab.SubTransaction{
+		{ID: "local-1-0", TransactionID: "local-1", Amount: -1000, CategoryID: "c1"},
+		{ID: "local-1-1", TransactionID: "local-1", Amount: -2000, Memo: "m"},
+	}, got.SubTransactions)
+	assert.Empty(t, find(t, o, "t1").SubTransactions)
+}

@@ -25,6 +25,7 @@ var testKeys = Keys{
 	Top: b("g"), Bottom: b("G"), HalfDown: b("ctrl+d"), HalfUp: b("ctrl+u"),
 	Edit: b("i", "enter"), Add: b("a"), Cleared: b("c"), Flag: b("f"),
 	Approve: b("A"), Delete: b("d"), Select: b("v"),
+	Split: b("s"), Reconcile: b("E"),
 	Filter: b("/"), Outstanding: b("o"),
 	Save: b("enter"), Discard: b("esc"), Next: b("tab"),
 	Yes: b("y"), No: b("n", "esc"),
@@ -156,13 +157,13 @@ func TestGolden(t *testing.T) {
 func TestRows(t *testing.T) {
 	x := newTM(t, "chk")
 	assert.Equal(t, []string{"t1", "t2", "t3", "t4", "t5", "t6"}, x.ids(), "newest first")
-	r := x.m.rows[2]
+	r := x.m.rowByKey("t3")
 	assert.True(t, r.split)
 	assert.Equal(t, "(split)", r.category)
 	assert.Equal(t, "180.00", r.outflow)
-	assert.Equal(t, "Inflow: Ready to Assign", x.m.rows[1].category)
-	assert.Equal(t, "2,500.00", x.m.rows[1].inflow)
-	assert.Equal(t, "Transfer : Savings", x.m.rows[4].payee)
+	assert.Equal(t, "Inflow: Ready to Assign", x.m.rowByKey("t2").category)
+	assert.Equal(t, "2,500.00", x.m.rowByKey("t2").inflow)
+	assert.Equal(t, "Transfer : Savings", x.m.rowByKey("t5").payee)
 	c, u := x.m.Balances()
 	assert.Equal(t, int64(3_517_990), int64(c))
 	assert.Equal(t, int64(-54_200), int64(u))
@@ -276,5 +277,24 @@ func BenchmarkView10k(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
 		_ = m.View(wideW, wideH)
+	}
+}
+
+func TestGoldenSplitsAndReconcile(t *testing.T) {
+	tests := []struct {
+		name string
+		x    func(*tm) *tm
+	}{
+		{"split_expanded", func(x *tm) *tm { return x.at("t3", colDate).keys("enter", "j") }},
+		{"split_new", func(x *tm) *tm { return withNew(t).keys("s") }},
+		{"reconcile_prompt", func(x *tm) *tm { return x.keys("E").typeText("3500") }},
+		{"reconcile_mismatch", func(x *tm) *tm { return x.keys("E").typeText("3500").keys("enter") }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			x := tt.x(newTM(t, "chk"))
+			x.m = x.m.SetSize(wideW, 12)
+			golden.Assert(t, tt.name, x.m.View(wideW, 12))
+		})
 	}
 }
