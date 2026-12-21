@@ -2,13 +2,16 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/jamessimas/ynab-cli/internal/stage"
 	"github.com/jamessimas/ynab-cli/internal/state"
 	"github.com/jamessimas/ynab-cli/internal/store"
+	"github.com/jamessimas/ynab-cli/internal/sync"
 )
 
 // Plan is one of the user's plans, for the plan picker.
@@ -33,6 +36,11 @@ type Backend interface {
 	RateLimit() (used, limit int)
 	// SaveState writes the app state file.
 	SaveState(st state.State) error
+	// SaveLog writes the staged log to the state directory.
+	SaveLog(l *stage.Log) error
+	// Refresh pushes the staged log, then pulls deltas into s and saves the
+	// cache. Ops that were sent leave l; failed ones stay with Err set.
+	Refresh(ctx context.Context, l *stage.Log, s *store.Store) (sync.Result, error)
 }
 
 // Startup messages, each the result of one Backend call.
@@ -50,8 +58,14 @@ type (
 		err         error
 		used, limit int
 	}
-	pulledMsg loadedMsg
-	savedMsg  struct{ err error }
+	pulledMsg    loadedMsg
+	savedMsg     struct{ err error }
+	refreshedMsg struct {
+		log   *stage.Log
+		store *store.Store
+		res   sync.Result
+		err   error
+	}
 )
 
 func (m Model) listPlans() tea.Cmd {
@@ -90,6 +104,23 @@ func (m Model) pull() tea.Cmd {
 	}
 }
 
+// refresh pushes and pulls on clones of the log and store, which replace
+// the originals when it is done. Edits wait meanwhile (see pushing).
+func (m Model) refresh() tea.Cmd {
+	b, l, s := m.backend, m.log.Clone(), m.store.Clone()
+	return func() tea.Msg {
+		res, err := b.Refresh(context.Background(), l, s)
+		return refreshedMsg{l, s, res, err}
+	}
+}
+
+// saveLog writes a copy of the log, so the command never reads the log
+// while Update changes it.
+func (m Model) saveLog() tea.Cmd {
+	b, l := m.backend, m.log.Clone()
+	return func() tea.Msg { return savedMsg{b.SaveLog(l)} }
+}
+
 func (m Model) saveState() tea.Cmd {
 	b, st := m.backend, m.st
 	return func() tea.Msg { return savedMsg{b.SaveState(st)} }
@@ -119,6 +150,7 @@ func (m Model) handleStartup(msg tea.Msg) (Model, tea.Cmd, bool) {
 			return m, m.fullLoad(m.st.PlanID), true
 		}
 		m = m.ready(msg.store)
+		m.pulling = true
 		return m, m.pull(), true
 	case loadedMsg:
 		m.setRate(msg.used, msg.limit)
@@ -130,6 +162,7 @@ func (m Model) handleStartup(msg tea.Msg) (Model, tea.Cmd, bool) {
 		m.status.LastSync = m.now()
 		return m, nil, true
 	case pulledMsg:
+		m.pulling = false
 		m.setRate(msg.used, msg.limit)
 		if msg.err != nil {
 			m.status.Err = msg.err.Error()
@@ -138,6 +171,19 @@ func (m Model) handleStartup(msg tea.Msg) (Model, tea.Cmd, bool) {
 		m = m.ready(msg.store)
 		m.status.LastSync, m.status.Err = m.now(), ""
 		return m, nil, true
+	case refreshedMsg:
+		m.pushing = false
+		m.tx.reg = m.tx.reg.SetBusy(false)
+		m.setRate(msg.res.RateUsed, msg.res.RateLimit)
+		m.log = msg.log
+		m = m.ready(msg.store)
+		m.status.Err, m.status.Info = "", pushSummary(msg.res)
+		if msg.err != nil {
+			m.status.Err = msg.err.Error()
+		} else {
+			m.status.LastSync = m.now()
+		}
+		return m, m.saveLog(), true
 	case savedMsg:
 		if msg.err != nil {
 			m.status.Err = msg.err.Error()
@@ -159,6 +205,15 @@ func (m Model) ready(s *store.Store) Model {
 	m.phase, m.store = phaseReady, s
 	m.tx = m.tx.setData(s, m.log, m.st.AccountID)
 	return m
+}
+
+// pushSummary describes what a refresh pushed, or "" when nothing. Failed
+// ops show as the error and in the staged count.
+func pushSummary(r sync.Result) string {
+	if n := r.Created + r.Updated + r.Deleted; n > 0 {
+		return fmt.Sprintf("pushed %d", n)
+	}
+	return ""
 }
 
 func (m *Model) setRate(used, limit int) {

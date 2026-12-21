@@ -152,13 +152,16 @@ func (p Patch) applyNew(n *NewTx) {
 }
 
 // save turns a patch into an update body carrying only the changed fields.
+// An emptied category is not sent: the API takes no empty id, and the only
+// way the UI empties one is a transfer between plan accounts, which YNAB
+// leaves uncategorized itself.
 func (p Patch) save() ynab.SaveTransaction {
 	s := ynab.SaveTransaction{
 		Date:       clone(p.Date),
 		Amount:     clone(p.Amount),
 		PayeeID:    clone(p.PayeeID),
 		PayeeName:  clone(p.PayeeName),
-		CategoryID: clone(p.CategoryID),
+		CategoryID: nonEmptyPtr(p.CategoryID),
 		Memo:       clone(p.Memo),
 		Cleared:    clone(p.Cleared),
 		Approved:   clone(p.Approved),
@@ -210,6 +213,14 @@ func clone[T any](v *T) *T {
 		return nil
 	}
 	return ptr(*v)
+}
+
+// nonEmptyPtr is clone for a string pointer, with "" treated as unset.
+func nonEmptyPtr(s *string) *string {
+	if s == nil {
+		return nil
+	}
+	return nonEmpty(*s)
 }
 
 func nonEmpty(s string) *string {

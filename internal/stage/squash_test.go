@@ -159,3 +159,11 @@ func TestSquashFlagClearSendsNull(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, `[{"id":"t1","flag_color":null}]`, string(data))
 }
+
+func TestSquashEmptyCategoryNotSent(t *testing.T) {
+	var l Log
+	l.Append(Op{Kind: Update, TxID: "t1", Fields: Patch{PayeeID: ptr("tsav"), CategoryID: ptr("")}})
+	data, err := json.Marshal(Squash(&l).Updates)
+	require.NoError(t, err)
+	assert.JSONEq(t, `[{"id":"t1","payee_id":"tsav"}]`, string(data))
+}

@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/jamessimas/ynab-cli/internal/stage"
 	"github.com/jamessimas/ynab-cli/internal/state"
 	"github.com/jamessimas/ynab-cli/internal/store"
 	"github.com/jamessimas/ynab-cli/internal/ui"
@@ -28,6 +29,9 @@ func testBackend(t *testing.T) backend {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /plans", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write(fixture("plans_list.json"))
+	})
+	mux.HandleFunc("PATCH /plans/plan-1/transactions", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(fixture("transactions_save.json"))
 	})
 	mux.HandleFunc("GET /plans/plan-1", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("X-Rate-Limit", "7/200")
@@ -72,4 +76,17 @@ func TestBackend(t *testing.T) {
 
 	_, err = b.FullLoad(ctx, "missing")
 	assert.Error(t, err)
+
+	memo := "m"
+	l := &stage.Log{}
+	l.Append(stage.Op{Kind: stage.Update, TxID: "t1", Fields: stage.Patch{Memo: &memo}})
+	require.NoError(t, b.SaveLog(l))
+	saved, err := stage.LoadLog(b.stateDir)
+	require.NoError(t, err)
+	assert.Equal(t, l.Ops(), saved.Ops())
+
+	res, err := b.Refresh(ctx, l, cached)
+	require.NoError(t, err)
+	assert.Equal(t, 1, res.Updated)
+	assert.Zero(t, l.Len(), "the pushed op leaves the log")
 }

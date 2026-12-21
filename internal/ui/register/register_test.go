@@ -1,0 +1,280 @@
+package register
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"charm.land/bubbles/v2/key"
+	tea "charm.land/bubbletea/v2"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/jamessimas/ynab-cli/internal/stage"
+	"github.com/jamessimas/ynab-cli/internal/store"
+	"github.com/jamessimas/ynab-cli/internal/ui/golden"
+)
+
+func b(keys ...string) key.Binding { return key.NewBinding(key.WithKeys(keys...)) }
+
+var testKeys = Keys{
+	Left: b("h"), Down: b("j"), Up: b("k"), Right: b("l"),
+	Top: b("g"), Bottom: b("G"), HalfDown: b("ctrl+d"), HalfUp: b("ctrl+u"),
+	Edit: b("i", "enter"), Add: b("a"), Cleared: b("c"), Flag: b("f"),
+	Approve: b("A"), Delete: b("d"), Select: b("v"),
+	Filter: b("/"), Outstanding: b("o"),
+	Save: b("enter"), Discard: b("esc"), Next: b("tab"),
+	Yes: b("y"), No: b("n", "esc"),
+}
+
+var testNow = time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+
+// Inner register sizes inside 120x30 and 80x24 terminals.
+const (
+	wideW, wideH     = 88, 27
+	narrowW, narrowH = 58, 21
+)
+
+// tm is a register under test with its log and the messages its commands
+// returned.
+type tm struct {
+	m       Model
+	log     *stage.Log
+	changed int
+}
+
+func newTM(t testing.TB, account string) *tm {
+	t.Helper()
+	s, err := store.Load("testdata", "plan-r")
+	require.NoError(t, err)
+	l := &stage.Log{}
+	m := New(testKeys, "", func() time.Time { return testNow }).SetSize(wideW, wideH).SetData(s, l, account)
+	return &tm{m: m, log: l}
+}
+
+func press(name string) tea.KeyPressMsg {
+	switch name {
+	case "tab":
+		return tea.KeyPressMsg{Code: tea.KeyTab}
+	case "esc":
+		return tea.KeyPressMsg{Code: tea.KeyEscape}
+	case "enter":
+		return tea.KeyPressMsg{Code: tea.KeyEnter}
+	case "backspace":
+		return tea.KeyPressMsg{Code: tea.KeyBackspace}
+	case "down":
+		return tea.KeyPressMsg{Code: tea.KeyDown}
+	case "ctrl+d", "ctrl+u", "ctrl+n":
+		return tea.KeyPressMsg{Code: rune(name[5]), Mod: tea.ModCtrl}
+	}
+	r := []rune(name)[0]
+	return tea.KeyPressMsg{Code: r, Text: name}
+}
+
+// keys presses each named key, running returned commands.
+func (x *tm) keys(names ...string) *tm {
+	for _, n := range names {
+		var cmd tea.Cmd
+		x.m, cmd = x.m.Update(press(n))
+		x.run(cmd)
+	}
+	return x
+}
+
+// typeText types each rune of s.
+func (x *tm) typeText(s string) *tm {
+	for _, r := range s {
+		x.keys(string(r))
+	}
+	return x
+}
+
+// clear empties the open text input.
+func (x *tm) clear() *tm {
+	for range 40 {
+		x.keys("backspace")
+	}
+	return x
+}
+
+func (x *tm) run(cmd tea.Cmd) {
+	if cmd == nil {
+		return
+	}
+	switch msg := cmd().(type) {
+	case ChangedMsg:
+		x.changed++
+	case tea.BatchMsg:
+		for _, c := range msg {
+			x.run(c)
+		}
+	}
+}
+
+func (x *tm) msg() string { s, _ := x.m.Message(); return s }
+
+func (x *tm) curID() string { return x.m.curID() }
+
+// ids returns the ids of the visible rows.
+func (x *tm) ids() []string {
+	var out []string
+	for _, i := range x.m.vis {
+		out = append(out, x.m.rows[i].id)
+	}
+	return out
+}
+
+func TestGolden(t *testing.T) {
+	tests := []struct {
+		name string
+		w, h int
+		x    func(*tm) *tm
+	}{
+		{"120x30", wideW, wideH, func(x *tm) *tm { return x }},
+		{"80x24", narrowW, narrowH, func(x *tm) *tm { return x }},
+		{"cursor_moved", wideW, 8, func(x *tm) *tm { return x.keys("G", "l", "l") }},
+		{"visual", wideW, 8, func(x *tm) *tm { return x.keys("j", "v", "j", "j") }},
+		{"staged", wideW, 8, func(x *tm) *tm { return x.keys("c", "j", "f") }},
+		{"editing", wideW, 8, func(x *tm) *tm { return x.keys("l", "l", "l", "i").typeText(" x") }},
+		{"category_picker", wideW, 14, func(x *tm) *tm { return x.keys("j", "j", "j", "l", "l", "i").typeText("e") }},
+		{"payee_picker", wideW, 14, func(x *tm) *tm { return x.keys("l", "i").typeText("tr") }},
+		{"filter", wideW, 8, func(x *tm) *tm { return x.keys("/").typeText("grocer") }},
+		{"empty", narrowW, 5, func(x *tm) *tm { return x.keys("/").typeText("nothing here") }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			x := newTM(t, "chk")
+			x.m = x.m.SetSize(tt.w, tt.h)
+			golden.Assert(t, tt.name, tt.x(x).m.View(tt.w, tt.h))
+		})
+	}
+}
+
+func TestRows(t *testing.T) {
+	x := newTM(t, "chk")
+	assert.Equal(t, []string{"t1", "t2", "t3", "t4", "t5", "t6"}, x.ids(), "newest first")
+	r := x.m.rows[2]
+	assert.True(t, r.split)
+	assert.Equal(t, "(split)", r.category)
+	assert.Equal(t, "180.00", r.outflow)
+	assert.Equal(t, "Inflow: Ready to Assign", x.m.rows[1].category)
+	assert.Equal(t, "2,500.00", x.m.rows[1].inflow)
+	assert.Equal(t, "Transfer : Savings", x.m.rows[4].payee)
+	c, u := x.m.Balances()
+	assert.Equal(t, int64(3_517_990), int64(c))
+	assert.Equal(t, int64(-54_200), int64(u))
+
+	all := newTM(t, "")
+	assert.Len(t, all.ids(), 7)
+}
+
+func TestDateFormat(t *testing.T) {
+	s, err := store.Load("testdata", "plan-r")
+	require.NoError(t, err)
+	m := New(testKeys, "02/01/2006", nil).SetData(s, &stage.Log{}, "chk")
+	assert.Equal(t, "11/12/2026", m.rows[0].date)
+	assert.Equal(t, 10, m.widths(80)[colDate])
+}
+
+func TestMove(t *testing.T) {
+	tests := []struct {
+		name    string
+		keys    []string
+		wantRow int
+		wantCol int
+	}{
+		{name: "starts on date of the top row", wantRow: 0, wantCol: colDate},
+		{name: "j moves down", keys: []string{"j", "j"}, wantRow: 2, wantCol: colDate},
+		{name: "k stops at top", keys: []string{"k"}, wantRow: 0, wantCol: colDate},
+		{name: "G and g", keys: []string{"G"}, wantRow: 5, wantCol: colDate},
+		{name: "g goes to top", keys: []string{"G", "g"}, wantRow: 0, wantCol: colDate},
+		{name: "j stops at bottom", keys: []string{"G", "j"}, wantRow: 5, wantCol: colDate},
+		{name: "l moves right", keys: []string{"l", "l"}, wantRow: 0, wantCol: colCategory},
+		{name: "h stops at flag", keys: []string{"h", "h"}, wantRow: 0, wantCol: colFlag},
+		{name: "l stops at cleared", keys: []string{"l", "l", "l", "l", "l", "l", "l"}, wantRow: 0, wantCol: colCleared},
+		{name: "ctrl-d half page", keys: []string{"ctrl+d"}, wantRow: 2, wantCol: colDate},
+		{name: "ctrl-u half page", keys: []string{"G", "ctrl+u"}, wantRow: 3, wantCol: colDate},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			x := newTM(t, "chk")
+			x.m = x.m.SetSize(wideW, 6) // 5 rows: half page is 2
+			x.keys(tt.keys...)
+			assert.Equal(t, tt.wantRow, x.m.cur)
+			assert.Equal(t, tt.wantCol, x.m.col)
+		})
+	}
+}
+
+func TestScrollKeepsCursorInView(t *testing.T) {
+	x := newTM(t, "chk")
+	x.m = x.m.SetSize(wideW, 4) // header and 3 rows
+	x.keys("j", "j", "j", "j")
+	assert.Equal(t, 2, x.m.top)
+	x.keys("g")
+	assert.Equal(t, 0, x.m.top)
+}
+
+func TestWidths(t *testing.T) {
+	x := newTM(t, "chk")
+	for _, width := range []int{20, 40, 58, 88, 140} {
+		w := x.m.widths(width)
+		total := gutter + numCols - 1
+		for _, c := range w {
+			assert.GreaterOrEqual(t, c, 0)
+			total += c
+		}
+		if width >= 58 {
+			assert.Equal(t, width, total, "columns fill width %d", width)
+		}
+	}
+	wide := x.m.widths(140)
+	assert.Equal(t, []int{24, 22}, []int{wide[colPayee], wide[colCategory]}, "extra width goes to memo")
+	assert.Greater(t, wide[colMemo], 24)
+	mid := x.m.widths(88)
+	assert.InDelta(t, mid[colMemo], mid[colPayee], 1, "memo and payee shrink together")
+	assert.Equal(t, 22, mid[colCategory], "category keeps its width")
+	narrow := x.m.widths(58)
+	assert.Equal(t, []int{6, 6, 9}, []int{narrow[colPayee], narrow[colMemo], narrow[colCategory]})
+	between := x.m.widths(73)
+	assert.Equal(t, []int{12, 12, 12}, []int{between[colPayee], between[colMemo], between[colCategory]},
+		"category shrinks once memo and payee reach 12")
+}
+
+// writeBenchPlan writes a cache file with n transactions in one account.
+func writeBenchPlan(t testing.TB, dir string, n int) {
+	txs := make(map[string]any, n)
+	for i := range n {
+		id := fmt.Sprintf("t%05d", i)
+		txs[id] = map[string]any{
+			"id": id, "date": time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, -i/10).Format(isoDate),
+			"amount": -int64(i * 1010), "cleared": "cleared", "approved": true, "account_id": "chk",
+			"payee_id": "grocer", "category_id": "groceries", "memo": "memo " + id,
+		}
+	}
+	data, err := json.Marshal(map[string]any{
+		"schema_version": 1, "plan_id": "bench", "server_knowledge": 1,
+		"accounts":     map[string]any{"chk": map[string]any{"id": "chk", "name": "Checking", "on_budget": true}},
+		"payees":       map[string]any{"grocer": map[string]any{"id": "grocer", "name": "Grocer"}},
+		"transactions": txs,
+	})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "bench.json"), data, 0o600))
+}
+
+func BenchmarkView10k(b *testing.B) {
+	dir := b.TempDir()
+	writeBenchPlan(b, dir, 10_000)
+	s, err := store.Load(dir, "bench")
+	require.NoError(b, err)
+	m := New(testKeys, "", nil).SetSize(wideW, wideH).SetData(s, &stage.Log{}, "chk")
+	require.Len(b, m.vis, 10_000)
+	m.cur = 5_000
+	b.ResetTimer()
+	for range b.N {
+		_ = m.View(wideW, wideH)
+	}
+}

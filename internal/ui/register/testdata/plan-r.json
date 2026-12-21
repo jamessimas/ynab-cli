@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "plan_id": "plan-r",
+  "server_knowledge": 7,
+  "accounts": {
+    "chk": {"id": "chk", "name": "Checking", "type": "checking", "on_budget": true, "transfer_payee_id": "tchk"},
+    "sav": {"id": "sav", "name": "Savings", "type": "savings", "on_budget": true, "transfer_payee_id": "tsav"},
+    "house": {"id": "house", "name": "House", "type": "otherAsset", "on_budget": false, "transfer_payee_id": "thouse"},
+    "old": {"id": "old", "name": "Old", "type": "checking", "on_budget": true, "closed": true, "transfer_payee_id": "told"}
+  },
+  "payees": {
+    "grocer": {"id": "grocer", "name": "Grocer"},
+    "employer": {"id": "employer", "name": "Employer"},
+    "costco": {"id": "costco", "name": "Costco Wholesale Warehouse"},
+    "start": {"id": "start", "name": "Starting Balance"},
+    "tchk": {"id": "tchk", "name": "Transfer : Checking", "transfer_account_id": "chk"},
+    "tsav": {"id": "tsav", "name": "Transfer : Savings", "transfer_account_id": "sav"},
+    "thouse": {"id": "thouse", "name": "Transfer : House", "transfer_account_id": "house"},
+    "told": {"id": "told", "name": "Transfer : Old", "transfer_account_id": "old"}
+  },
+  "category_groups": {
+    "everyday": {"id": "everyday", "name": "Everyday"},
+    "bills": {"id": "bills", "name": "Bills"},
+    "internal": {"id": "internal", "name": "Internal Master Category", "internal": true},
+    "gone": {"id": "gone", "name": "Old Stuff", "hidden": true}
+  },
+  "categories": {
+    "groceries": {"id": "groceries", "category_group_id": "everyday", "name": "Groceries"},
+    "gas": {"id": "gas", "category_group_id": "everyday", "name": "Gas"},
+    "hiddencat": {"id": "hiddencat", "category_group_id": "everyday", "name": "Hidden Cat", "hidden": true},
+    "electric": {"id": "electric", "category_group_id": "bills", "name": "Electric"},
+    "rta": {"id": "rta", "category_group_id": "internal", "name": "Inflow: Ready to Assign", "internal": true},
+    "uncat": {"id": "uncat", "category_group_id": "internal", "name": "Uncategorized", "internal": true},
+    "vacation": {"id": "vacation", "category_group_id": "gone", "name": "Vacation"}
+  },
+  "months": {},
+  "transactions": {
+    "t1": {"id": "t1", "date": "2026-12-11", "amount": -54200, "memo": "weekly shop", "cleared": "uncleared", "approved": true, "flag_color": "red", "account_id": "chk", "payee_id": "grocer", "category_id": "groceries"},
+    "t2": {"id": "t2", "date": "2026-12-10", "amount": 2500000, "cleared": "cleared", "approved": true, "account_id": "chk", "payee_id": "employer", "category_id": "rta"},
+    "t3": {"id": "t3", "date": "2026-12-09", "amount": -180000, "cleared": "cleared", "approved": true, "account_id": "chk", "payee_id": "costco",
+      "subtransactions": [
+        {"id": "s1", "transaction_id": "t3", "amount": -100000, "category_id": "groceries"},
+        {"id": "s2", "transaction_id": "t3", "amount": -80000, "category_id": "gas"}
+      ]},
+    "t4": {"id": "t4", "date": "2026-12-05", "amount": -12340, "memo": "milk and a very long memo that will not fit", "cleared": "cleared", "approved": false, "account_id": "chk", "payee_id": "grocer", "category_id": "groceries"},
+    "t5": {"id": "t5", "date": "2026-11-28", "amount": -500000, "cleared": "cleared", "approved": true, "account_id": "chk", "payee_id": "tsav", "transfer_account_id": "sav", "transfer_transaction_id": "t7"},
+    "t6": {"id": "t6", "date": "2026-11-01", "amount": 1710330, "cleared": "reconciled", "approved": true, "account_id": "chk", "payee_id": "start", "category_id": "rta"},
+    "t7": {"id": "t7", "date": "2026-11-28", "amount": 500000, "cleared": "cleared", "approved": true, "account_id": "sav", "payee_id": "tchk", "transfer_account_id": "chk", "transfer_transaction_id": "t5"}
+  }
+}

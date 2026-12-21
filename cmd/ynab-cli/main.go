@@ -102,7 +102,7 @@ func options() ui.Options {
 		if opts.Log, err = stage.LoadLog(stateDir); err != nil {
 			return err
 		}
-		opts.Plan = cfg.Plan
+		opts.Plan, opts.DateFormat = cfg.Plan, cfg.DateFormat
 		opts.Backend = backend{client: ynab.New(cfg.Token), cacheDir: cacheDir, stateDir: stateDir}
 		return nil
 	}()

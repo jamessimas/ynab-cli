@@ -127,6 +127,11 @@ func (l *Log) Clear() { l.ops = nil }
 // Len returns the number of ops.
 func (l *Log) Len() int { return len(l.ops) }
 
+// Clone returns a copy of the log that can be changed, saved or pushed in
+// another goroutine without touching l. Ops are values, so a shallow copy of
+// the slice is enough: nothing changes an op's pointed-to fields in place.
+func (l *Log) Clone() *Log { return &Log{ops: slices.Clone(l.ops), next: l.next} }
+
 // Ops returns a copy of the ops, oldest first.
 func (l *Log) Ops() []Op { return slices.Clone(l.ops) }
 

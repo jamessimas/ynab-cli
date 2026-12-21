@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 
+	"github.com/jamessimas/ynab-cli/internal/stage"
 	"github.com/jamessimas/ynab-cli/internal/state"
 	"github.com/jamessimas/ynab-cli/internal/store"
 	"github.com/jamessimas/ynab-cli/internal/sync"
@@ -50,3 +51,9 @@ func (b backend) Pull(ctx context.Context, s *store.Store) error {
 func (b backend) RateLimit() (used, limit int) { return b.client.RateLimit() }
 
 func (b backend) SaveState(st state.State) error { return state.Save(b.stateDir, st) }
+
+func (b backend) SaveLog(l *stage.Log) error { return stage.SaveLog(b.stateDir, l) }
+
+func (b backend) Refresh(ctx context.Context, l *stage.Log, s *store.Store) (sync.Result, error) {
+	return sync.Refresh(ctx, b.client, l, s, b.cacheDir)
+}
