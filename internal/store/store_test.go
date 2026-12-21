@@ -169,6 +169,10 @@ func TestMonth(t *testing.T) {
 	}
 }
 
+func TestMonths(t *testing.T) {
+	assert.Equal(t, []string{"2026-11", "2026-12"}, withDeleted(t).Months(), "deleted month left out, oldest first")
+}
+
 func TestBalances(t *testing.T) {
 	tests := []struct {
 		name                        string

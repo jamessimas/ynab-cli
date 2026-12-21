@@ -13,9 +13,13 @@
     "grocer": {"id": "grocer", "name": "Grocer"},
     "employer": {"id": "employer", "name": "Employer"}
   },
-  "category_groups": {},
-  "categories": {},
-  "months": {},
+  "category_groups": {"everyday": {"id": "everyday", "name": "Everyday"}},
+  "categories": {"groceries": {"id": "groceries", "category_group_id": "everyday", "name": "Groceries"}},
+  "months": {
+    "2026-12": {"month": "2026-12-01", "to_be_budgeted": 120000, "categories": [
+      {"id": "groceries", "category_group_id": "everyday", "name": "Groceries", "budgeted": 400000, "activity": -54200, "balance": 345800}
+    ]}
+  },
   "transactions": {
     "t1": {"id": "t1", "date": "2026-12-11", "amount": -54200, "cleared": "uncleared", "approved": true, "account_id": "chk", "payee_id": "grocer"},
     "t2": {"id": "t2", "date": "2026-12-10", "amount": 2500000, "cleared": "cleared", "approved": true, "account_id": "chk", "payee_id": "employer"},

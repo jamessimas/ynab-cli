@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "plan_id": "plan-p",
+  "server_knowledge": 3,
+  "accounts": {},
+  "payees": {},
+  "category_groups": {
+    "bills": {"id": "bills", "name": "Bills"},
+    "everyday": {"id": "everyday", "name": "Everyday"},
+    "internal": {"id": "internal", "name": "Internal Master Category", "internal": true},
+    "gone": {"id": "gone", "name": "Old Stuff", "hidden": true}
+  },
+  "categories": {
+    "rent": {"id": "rent", "category_group_id": "bills", "name": "Rent"},
+    "electric": {"id": "electric", "category_group_id": "bills", "name": "Electric"},
+    "groceries": {"id": "groceries", "category_group_id": "everyday", "name": "Groceries"},
+    "dining": {"id": "dining", "category_group_id": "everyday", "name": "Dining Out"},
+    "hiddencat": {"id": "hiddencat", "category_group_id": "everyday", "name": "Hidden Cat", "hidden": true},
+    "rta": {"id": "rta", "category_group_id": "internal", "name": "Inflow: Ready to Assign", "internal": true},
+    "vacation": {"id": "vacation", "category_group_id": "gone", "name": "Vacation"}
+  },
+  "months": {
+    "2026-11": {"month": "2026-11-01", "to_be_budgeted": 150000, "categories": [
+      {"id": "rent", "category_group_id": "bills", "name": "Rent", "budgeted": 1500000, "activity": -1500000, "balance": 0},
+      {"id": "electric", "category_group_id": "bills", "name": "Electric", "budgeted": 90000, "activity": -84320, "balance": 5680},
+      {"id": "groceries", "category_group_id": "everyday", "name": "Groceries", "budgeted": 400000, "activity": -350000, "balance": 50000},
+      {"id": "dining", "category_group_id": "everyday", "name": "Dining Out", "budgeted": 100000, "activity": -100000, "balance": 0},
+      {"id": "hiddencat", "category_group_id": "everyday", "name": "Hidden Cat", "hidden": true, "budgeted": 0, "activity": 0, "balance": 0},
+      {"id": "rta", "category_group_id": "internal", "name": "Inflow: Ready to Assign", "internal": true, "budgeted": 0, "activity": 2500000, "balance": 150000},
+      {"id": "vacation", "category_group_id": "gone", "name": "Vacation", "budgeted": 0, "activity": 0, "balance": 20000}
+    ]},
+    "2026-12": {"month": "2026-12-01", "to_be_budgeted": -25500, "categories": [
+      {"id": "rent", "category_group_id": "bills", "name": "Rent", "budgeted": 1500000, "activity": 0, "balance": 1500000},
+      {"id": "electric", "category_group_id": "bills", "name": "Electric", "budgeted": 90000, "activity": -12000, "balance": 83680},
+      {"id": "groceries", "category_group_id": "everyday", "name": "Groceries", "budgeted": 400000, "activity": -474200, "balance": -24200},
+      {"id": "dining", "category_group_id": "everyday", "name": "Dining Out", "budgeted": 125500, "activity": -60000, "balance": 65500},
+      {"id": "hiddencat", "category_group_id": "everyday", "name": "Hidden Cat", "hidden": true, "budgeted": 0, "activity": 0, "balance": 0},
+      {"id": "rta", "category_group_id": "internal", "name": "Inflow: Ready to Assign", "internal": true, "budgeted": 0, "activity": 0, "balance": -25500},
+      {"id": "vacation", "category_group_id": "gone", "name": "Vacation", "budgeted": 0, "activity": 0, "balance": 20000}
+    ]},
+    "2027-01": {"month": "2027-01-01", "to_be_budgeted": -25500, "categories": []}
+  },
+  "transactions": {}
+}
