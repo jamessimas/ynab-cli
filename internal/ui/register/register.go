@@ -386,19 +386,19 @@ func monthOf(iso string) string {
 	return iso[:7]
 }
 
-// sepAbove reports whether vis row vi starts a new month, so a separator
-// line is drawn above it.
-func (m *Model) sepAbove(vi int) bool {
-	return vi > 0 && m.rows[m.vis[vi]].month != m.rows[m.vis[vi-1]].month
+// sepBelow reports whether vis row vi is the last of its month before an
+// older one, so a separator line naming its month is drawn below it.
+func (m *Model) sepBelow(vi int) bool {
+	return vi+1 < len(m.vis) && m.rows[m.vis[vi]].month != m.rows[m.vis[vi+1]].month
 }
 
-// span counts the screen lines of vis rows from..to with their separators,
-// stopping once past the page.
+// span counts the screen lines of vis rows from..to and the separators
+// between them, stopping once past the page.
 func (m *Model) span(from, to int) int {
 	n, p := 0, m.page()
 	for vi := from; vi <= to && n <= p; vi++ {
 		n++
-		if m.sepAbove(vi) {
+		if vi < to && m.sepBelow(vi) {
 			n++
 		}
 	}
@@ -406,13 +406,7 @@ func (m *Model) span(from, to int) int {
 }
 
 // curY is the screen line of the cursor row, the header being line 0.
-func (m *Model) curY() int {
-	y := m.span(m.top, m.cur)
-	if m.sepAbove(m.top) && y > m.page() {
-		y-- // the separator above the top row did not fit
-	}
-	return y
-}
+func (m *Model) curY() int { return m.span(m.top, m.cur) }
 
 // Update handles a message. Only key presses do anything.
 func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {

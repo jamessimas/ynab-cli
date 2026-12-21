@@ -219,7 +219,7 @@ func TestScrollKeepsCursorInView(t *testing.T) {
 	x.m = x.m.SetSize(wideW, 4) // header and 3 lines
 	x.keys("j", "j", "j")
 	assert.Equal(t, 1, x.m.top)
-	x.keys("j") // t5 starts November: its separator needs a line too
+	x.keys("j") // t4 ends December: the separator below it needs a line too
 	assert.Equal(t, 3, x.m.top)
 	x.keys("g")
 	assert.Equal(t, 0, x.m.top)
@@ -236,11 +236,11 @@ func TestMonthSeparator(t *testing.T) {
 		want []string // each line after the header: its date or separator label
 	}{
 		{"between months", 8, nil, []string{
-			"2026-12-11", "2026-12-10", "2026-12-09", "2026-12-05", "── November 2026", "2026-11-28", "2026-11-01",
+			"2026-12-11", "2026-12-10", "2026-12-09", "2026-12-05", "── December 2026", "2026-11-28", "2026-11-01",
 		}},
-		{"above the top row", 4, []string{"j", "j", "j", "j"}, []string{"2026-12-05", "── November 2026", "2026-11-28"}},
-		{"not last without its row", 6, nil, []string{"2026-12-11", "2026-12-10", "2026-12-09", "2026-12-05", ""}},
-		{"dropped when only the row fits", 2, []string{"j", "j", "j", "j"}, []string{"2026-11-28"}},
+		{"scrolled", 4, []string{"j", "j", "j", "j"}, []string{"2026-12-05", "── December 2026", "2026-11-28"}},
+		{"last line", 6, nil, []string{"2026-12-11", "2026-12-10", "2026-12-09", "2026-12-05", "── December 2026"}},
+		{"one-line page", 2, []string{"j", "j", "j", "j"}, []string{"2026-11-28"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

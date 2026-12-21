@@ -100,16 +100,10 @@ func (m Model) View(width, height int) string {
 		lines = append(lines, mutedStyle.Render(fit("  No transactions", width)))
 	}
 	for vi := m.top; vi < len(m.vis) && len(lines) < m.page()+1; vi++ {
-		if m.sepAbove(vi) {
-			if len(lines)+1 >= m.page()+1 {
-				if vi > m.top {
-					break // no room for the row under it
-				}
-			} else {
-				lines = append(lines, m.monthSep(vi, width))
-			}
-		}
 		lines = append(lines, m.renderRow(vi, w, width))
+		if m.sepBelow(vi) && len(lines) < m.page()+1 {
+			lines = append(lines, m.monthSep(vi, width))
+		}
 	}
 	if m.filtering {
 		for len(lines) < height-1 {
@@ -140,8 +134,8 @@ func (m Model) View(width, height int) string {
 	return out
 }
 
-// monthSep renders the dim line above the first row of a month, labelled
-// with that month, such as "── November 2026 ───".
+// monthSep renders the dim line below the last row of a month, labelled
+// with that month, such as "── December 2026 ───".
 func (m Model) monthSep(vi, width int) string {
 	month := m.rows[m.vis[vi]].month
 	label := month
