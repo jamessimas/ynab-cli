@@ -303,6 +303,27 @@ func TestFilterEscClears(t *testing.T) {
 	assert.Equal(t, "", x.m.Filters())
 }
 
+func TestFilterReopensSelected(t *testing.T) {
+	tests := []struct {
+		name string
+		keys []string
+		want string
+	}{
+		{name: "typing replaces", keys: []string{"g", "a", "s"}, want: "gas"},
+		{name: "backspace clears", keys: []string{"backspace"}, want: ""},
+		{name: "another key keeps it", keys: []string{"down", "s"}, want: "milks"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			x := newTM(t, "chk").keys("/").typeText("milk").keys("enter", "/")
+			require.True(t, x.m.filterSel)
+			x.keys(tt.keys...)
+			assert.False(t, x.m.filterSel)
+			assert.Equal(t, tt.want, x.m.filterIn.Value())
+		})
+	}
+}
+
 func TestFilterKeepsCursorValid(t *testing.T) {
 	x := newTM(t, "chk").keys("G")
 	require.Equal(t, "t6", x.curID())

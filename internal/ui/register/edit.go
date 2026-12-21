@@ -377,24 +377,36 @@ func (m Model) createIn(account string) (Model, tea.Cmd) {
 	return m, tea.Batch(cmd, cmd2)
 }
 
-// openFilter starts typing a filter, starting from the current one.
+// openFilter starts typing a filter, starting from the current one. The
+// current filter opens selected, so typing replaces it.
 func (m Model) openFilter() Model {
 	m.filterIn = newInput(m.filter)
 	m.filterIn.Prompt = "/"
 	m.filtering = true
+	m.filterSel = m.filter != ""
 	m.scroll()
 	return m
 }
 
 // filterKey handles a key while typing a filter. Rows narrow as you type;
-// enter keeps the filter, esc clears it.
+// enter keeps the filter, esc clears it. While the old filter is selected,
+// typing replaces it, backspace or delete clears it, and other keys (such as
+// arrows) just drop the selection.
 func (m Model) filterKey(k tea.KeyPressMsg) Model {
+	sel := m.filterSel
+	m.filterSel = false
 	switch {
 	case key.Matches(k, m.keys.Save):
 		m.filtering = false
 	case key.Matches(k, m.keys.Discard):
 		m.filtering, m.filter = false, ""
+	case sel && (k.Code == tea.KeyBackspace || k.Code == tea.KeyDelete):
+		m.filterIn.SetValue("")
+		m.filter = ""
 	default:
+		if sel && k.Text != "" {
+			m.filterIn.SetValue("")
+		}
 		m.filterIn, _ = m.filterIn.Update(k)
 		m.filter = strings.TrimSpace(m.filterIn.Value())
 	}

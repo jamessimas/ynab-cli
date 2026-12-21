@@ -106,8 +106,16 @@ func (m Model) View(width, height int) string {
 		for len(lines) < height-1 {
 			lines = append(lines, "")
 		}
-		m.filterIn.SetWidth(max(1, width-3))
-		lines = append(lines, m.filterIn.View())
+		if m.filterSel {
+			v := m.filterIn.Value()
+			if lipgloss.Width(v) > width-3 {
+				v = fit(v, max(1, width-3))
+			}
+			lines = append(lines, m.filterIn.Prompt+cellCurStyle.Render(v))
+		} else {
+			m.filterIn.SetWidth(max(1, width-3))
+			lines = append(lines, m.filterIn.View())
+		}
 	}
 	out := lipgloss.NewStyle().Width(width).Height(height).MaxHeight(height).Render(strings.Join(lines, "\n"))
 	if m.pick != nil {
