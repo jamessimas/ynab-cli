@@ -191,3 +191,17 @@ func TestBalances(t *testing.T) {
 		})
 	}
 }
+
+func TestClone(t *testing.T) {
+	p, sk := fullPlan(t)
+	s := FromPlan(p, sk)
+	before := s.Transactions("")
+
+	c := s.Clone()
+	c.Merge(ynab.PlanDetail{Transactions: []ynab.Transaction{{ID: before[0].ID, Deleted: true}}}, sk+1)
+
+	assert.Equal(t, before, s.Transactions(""), "merging into the clone leaves the original alone")
+	assert.Equal(t, sk, s.ServerKnowledge)
+	assert.Len(t, c.Transactions(""), len(before)-1)
+	assert.Equal(t, sk+1, c.ServerKnowledge)
+}

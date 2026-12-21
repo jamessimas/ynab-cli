@@ -4,6 +4,7 @@ package store
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"strings"
 
@@ -289,4 +290,20 @@ func mergeByID[T any](list, delta []T, key func(T) (id string, deleted bool)) []
 		return nil
 	}
 	return list
+}
+
+// Clone returns a copy of the store that can be merged into without
+// changing s. Merge never mutates an entity's slices in place, so copying
+// the maps is enough.
+func (s *Store) Clone() *Store {
+	return &Store{
+		PlanID:          s.PlanID,
+		ServerKnowledge: s.ServerKnowledge,
+		accounts:        maps.Clone(s.accounts),
+		payees:          maps.Clone(s.payees),
+		groups:          maps.Clone(s.groups),
+		categories:      maps.Clone(s.categories),
+		months:          maps.Clone(s.months),
+		transactions:    maps.Clone(s.transactions),
+	}
 }
