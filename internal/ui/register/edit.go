@@ -3,6 +3,7 @@ package register
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -21,7 +22,7 @@ var walk = []int{colDate, colPayee, colCategory, colMemo, colOutflow, colInflow}
 // editor is a text cell being edited.
 type editor struct {
 	col   int
-	id    string
+	key   string // the row's key
 	orig  string
 	input textinput.Model
 }
@@ -38,7 +39,7 @@ const (
 type picking struct {
 	kind pickKind
 	col  int
-	id   string
+	key  string // the row's key
 	p    picker.Model
 }
 
@@ -56,9 +57,11 @@ func newInput(v string) textinput.Model {
 
 func (m *Model) today() string { return m.now().Format(isoDate) }
 
-func (m *Model) rowByID(id string) *row {
+// rowByKey returns the row with key, or nil. A transaction's id is its
+// parent row's key.
+func (m *Model) rowByKey(key string) *row {
 	for i := range m.rows {
-		if m.rows[i].id == id {
+		if m.rows[i].key == key {
 			return &m.rows[i]
 		}
 	}
@@ -66,16 +69,23 @@ func (m *Model) rowByID(id string) *row {
 }
 
 // blocked returns why col of r can't be edited, or "". The API cannot
-// change an existing split's date, amount or lines.
+// change an existing split's date, amount or lines, so only its Memo (and
+// Flag, Cleared and Approved, which are not edited here) can change. A new
+// split takes categories on its lines, and the date and payee on its
+// parent.
 func blocked(r *row, col int) string {
-	if !r.split || r.local() {
+	switch {
+	case !r.split && !r.child:
 		return ""
-	}
-	switch col {
-	case colDate, colOutflow, colInflow:
+	case !r.local():
+		if !r.child && col == colMemo {
+			return ""
+		}
 		return "split amounts can't be edited"
-	case colPayee, colCategory:
-		return "split payee/category can't be edited"
+	case r.child && (col == colDate || col == colPayee):
+		return "edit the date and payee on the split's top row"
+	case !r.child && col == colCategory:
+		return "set categories on the split's lines"
 	}
 	return ""
 }
@@ -101,12 +111,12 @@ func (m Model) startEdit(col int) (Model, tea.Cmd) {
 	m.col = col
 	switch col {
 	case colPayee:
-		m.pick = &picking{kind: pickPayee, col: col, id: r.id, p: picker.New(m.payeeItems(r), "payee")}
+		m.pick = &picking{kind: pickPayee, col: col, key: r.key, p: picker.New(m.payeeItems(r), "payee")}
 	case colCategory:
-		m.pick = &picking{kind: pickCategory, col: col, id: r.id, p: picker.New(m.categoryItems(), "")}
+		m.pick = &picking{kind: pickCategory, col: col, key: r.key, p: picker.New(m.categoryItems(), "")}
 	default:
 		v := map[int]string{colDate: r.date, colMemo: r.memo, colOutflow: r.outflow, colInflow: r.inflow}[col]
-		m.edit = &editor{col: col, id: r.id, orig: v, input: newInput(v)}
+		m.edit = &editor{col: col, key: r.key, orig: v, input: newInput(v)}
 	}
 	return m, nil
 }
@@ -119,7 +129,7 @@ func (m Model) editKey(k tea.KeyPressMsg) (Model, tea.Cmd) {
 	switch {
 	case key.Matches(k, m.keys.Discard):
 		m.edit = nil
-		return m, m.dropNew(e.id)
+		return m, m.dropNew(e.key)
 	case save || next:
 		p, err := m.parse(e)
 		if err != nil {
@@ -127,9 +137,9 @@ func (m Model) editKey(k tea.KeyPressMsg) (Model, tea.Cmd) {
 			return m, nil
 		}
 		m.edit = nil
-		cmd := m.save(e.id, p)
+		cmd := m.save(e.key, p)
 		if next {
-			return m.next(e.col, e.id, cmd)
+			return m.next(e.col, e.key, cmd)
 		}
 		return m, cmd
 	}
@@ -141,7 +151,7 @@ func (m Model) editKey(k tea.KeyPressMsg) (Model, tea.Cmd) {
 // parse turns the editor's text into a patch; nil when nothing changed.
 func (m *Model) parse(e editor) (*stage.Patch, error) {
 	v := strings.TrimSpace(e.input.Value())
-	r := m.rowByID(e.id)
+	r := m.rowByKey(e.key)
 	if r == nil || v == strings.TrimSpace(e.orig) {
 		return nil, nil
 	}
@@ -160,6 +170,9 @@ func (m *Model) parse(e editor) (*stage.Patch, error) {
 		}
 		return &stage.Patch{Date: &iso}, nil
 	case colMemo:
+		if r.child {
+			return m.linePatch(r, func(l *stage.NewSubTx) { l.Memo = v }), nil
+		}
 		return &stage.Patch{Memo: &v}, nil
 	}
 	var a money.Milli
@@ -179,26 +192,39 @@ func (m *Model) parse(e editor) (*stage.Patch, error) {
 	if amt == r.amount {
 		return nil, nil
 	}
+	if r.child {
+		return m.linePatch(r, func(l *stage.NewSubTx) { l.Amount = amt }), nil
+	}
 	// One signed amount: saving one column zeroes the other.
 	return &stage.Patch{Amount: &amt}, nil
 }
 
-// save stages p for id. A saved change makes a new row "touched".
-func (m *Model) save(id string, p *stage.Patch) tea.Cmd {
-	if p == nil {
+// linePatch returns a patch setting the lines of child r's split, with r's
+// line changed by f.
+func (m *Model) linePatch(r *row, f func(*stage.NewSubTx)) *stage.Patch {
+	lines := slices.Clone(m.rowByKey(r.id).lines)
+	f(&lines[r.sub])
+	return &stage.Patch{SubTransactions: &lines}
+}
+
+// save stages p for the transaction of the row with key. A saved change
+// makes a new row "touched".
+func (m *Model) save(key string, p *stage.Patch) tea.Cmd {
+	r := m.rowByKey(key)
+	if p == nil || r == nil {
 		return nil
 	}
-	if id == m.newID {
+	if r.id == m.newID {
 		m.newID = ""
 	}
-	return m.stage(update(id, *p))
+	return m.stage(update(r.id, *p))
 }
 
 // next opens the cell after col in the tab walk, on the same row. It stops
 // after Inflow, or when the row is no longer under the cursor.
-func (m Model) next(col int, id string, cmd tea.Cmd) (Model, tea.Cmd) {
+func (m Model) next(col int, key string, cmd tea.Cmd) (Model, tea.Cmd) {
 	r := m.curRow()
-	if r == nil || r.id != id {
+	if r == nil || r.key != key {
 		return m, cmd
 	}
 	for _, c := range walk {
@@ -236,7 +262,7 @@ func (m Model) pickKey(k tea.KeyPressMsg) (Model, tea.Cmd) {
 		return m, nil
 	case picker.Canceled:
 		m.pick = nil
-		return m, m.dropNew(pk.id)
+		return m, m.dropNew(pk.key)
 	}
 	m.pick = nil
 	choice, ok := pk.p.Choice()
@@ -248,10 +274,10 @@ func (m Model) pickKey(k tea.KeyPressMsg) (Model, tea.Cmd) {
 	}
 	var cmd tea.Cmd
 	if ok {
-		cmd = m.save(pk.id, m.choicePatch(pk, choice))
+		cmd = m.save(pk.key, m.choicePatch(pk, choice))
 	}
 	if a == picker.DoneNext {
-		return m.next(pk.col, pk.id, cmd)
+		return m.next(pk.col, pk.key, cmd)
 	}
 	return m, cmd
 }
@@ -260,13 +286,16 @@ func (m Model) pickKey(k tea.KeyPressMsg) (Model, tea.Cmd) {
 // nothing changes. A transfer to a plan account clears the category, as
 // such transfers have none.
 func (m *Model) choicePatch(pk picking, c picker.Choice) *stage.Patch {
-	r := m.rowByID(pk.id)
-	_, pending := m.ov.PayeeNames[pk.id]
-	switch {
-	case r == nil:
+	r := m.rowByKey(pk.key)
+	if r == nil {
 		return nil
+	}
+	_, pending := m.ov.PayeeNames[r.id]
+	switch {
 	case pk.kind == pickCategory && c.ID == r.categoryID:
 		return nil
+	case pk.kind == pickCategory && r.child:
+		return m.linePatch(r, func(l *stage.NewSubTx) { l.CategoryID = c.ID })
 	case pk.kind == pickCategory:
 		return &stage.Patch{CategoryID: &c.ID}
 	case c.Create:
@@ -368,6 +397,6 @@ func (m Model) filterKey(k tea.KeyPressMsg) Model {
 		m.filterIn, _ = m.filterIn.Update(k)
 		m.filter = strings.TrimSpace(m.filterIn.Value())
 	}
-	m.applyFilters(m.curID())
+	m.applyFilters(m.curKey())
 	return m
 }

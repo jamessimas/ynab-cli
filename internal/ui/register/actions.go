@@ -13,7 +13,8 @@ import (
 var flagCycle = []string{"", "red", "orange", "yellow", "green", "blue", "purple"}
 
 // targets returns the rows an action applies to: the selection in visual
-// mode, else the cursor row.
+// mode, else the cursor row. A split's lines are not targets themselves:
+// they stand for their transaction, once.
 func (m *Model) targets() []*row {
 	if len(m.vis) == 0 {
 		return nil
@@ -24,7 +25,13 @@ func (m *Model) targets() []*row {
 	}
 	out := make([]*row, 0, hi-lo+1)
 	for vi := lo; vi <= hi; vi++ {
-		out = append(out, &m.rows[m.vis[vi]])
+		r := &m.rows[m.vis[vi]]
+		if r.child {
+			r = m.rowByKey(r.id)
+		}
+		if len(out) == 0 || out[len(out)-1] != r {
+			out = append(out, r)
+		}
 	}
 	return out
 }
@@ -114,18 +121,22 @@ func (m Model) approve() (Model, tea.Cmd) {
 	return m, m.stage(ops...)
 }
 
-// askDelete asks to confirm deleting the targets.
-func (m Model) askDelete() Model {
+// askDelete asks to confirm deleting the targets. On a line of a new
+// split it removes that line instead, without asking.
+func (m Model) askDelete() (Model, tea.Cmd) {
 	rows := m.targets()
 	if len(rows) == 0 || !m.canEdit() {
-		return m
+		return m, nil
+	}
+	if r := m.curRow(); !m.visual && r.child && r.local() {
+		return m.removeLine(r)
 	}
 	m.confirm = nil
 	for _, r := range rows {
 		m.confirm = append(m.confirm, r.id)
 	}
 	m.setMsg(deletePrompt(len(rows)), false)
-	return m
+	return m, nil
 }
 
 func deletePrompt(n int) string {
