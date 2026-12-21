@@ -79,7 +79,7 @@ type Model struct {
 
 	active         screenID
 	tx             transactions
-	plan           Screen
+	plan           planScreen
 	showHelp       bool
 	confirmQuit    bool
 	confirmUndoAll bool
@@ -98,12 +98,12 @@ func New(opts Options) Model {
 		now:     opts.Now,
 		st:      opts.State,
 		log:     opts.Log,
-		plan:    placeholder{name: "Plan"},
 	}
 	if m.now == nil {
 		m.now = time.Now
 	}
 	m.tx = newTransactions(keys, opts.DateFormat, m.now)
+	m.plan = newPlanScreen(keys, m.now)
 	if m.log == nil {
 		m.log = &stage.Log{}
 	}
@@ -136,6 +136,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		m.tx = m.tx.setSize(msg.Width, msg.Height-1)
+		m.plan.m = m.plan.m.SetSize(msg.Width, msg.Height-1)
 		return m, nil
 	case tea.KeyPressMsg:
 		m.status.Info = ""
@@ -247,7 +248,7 @@ func (m Model) forward(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.active == screenTransactions {
 		m.tx = s.(transactions)
 	} else {
-		m.plan = s
+		m.plan = s.(planScreen)
 	}
 	return m, cmd
 }

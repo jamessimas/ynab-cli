@@ -160,6 +160,12 @@ func (s *Store) Month(ym string) (ynab.Month, bool) {
 	return m, ok
 }
 
+// Months returns the keys ("yyyy-mm") of the plan months held, oldest
+// first.
+func (s *Store) Months() []string {
+	return slices.Sorted(maps.Keys(s.months))
+}
+
 // Balances returns the cleared, uncleared and working balances of an
 // account (all accounts when accountID is empty), computed from its
 // transactions. Reconciled counts as cleared.

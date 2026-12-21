@@ -204,6 +204,7 @@ func (m *Model) choosePlan(planID string) tea.Cmd {
 func (m Model) ready(s *store.Store) Model {
 	m.phase, m.store = phaseReady, s
 	m.tx = m.tx.setData(s, m.log, m.st.AccountID)
+	m.plan.m = m.plan.m.SetData(s)
 	return m
 }
 
