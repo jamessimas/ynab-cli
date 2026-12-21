@@ -1,8 +1,8 @@
 package ui
 
 import (
-	"fmt"
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
@@ -11,28 +11,39 @@ import (
 	"github.com/jamessimas/ynab-cli/internal/stage"
 	"github.com/jamessimas/ynab-cli/internal/store"
 	"github.com/jamessimas/ynab-cli/internal/ui/accounts"
+	"github.com/jamessimas/ynab-cli/internal/ui/register"
 )
 
-// accountsWidth is the outer width of the accounts pane.
+// accountsWidth is the widest the accounts pane gets; it narrows on small
+// terminals to leave room for the register.
 const accountsWidth = 30
 
 // transactions is the Transactions screen: the accounts pane and the
-// register. The register is a placeholder until it is built.
+// register.
 type transactions struct {
 	keys          KeyMap
 	accts         accounts.Model
+	reg           register.Model
 	focusAccounts bool
 	store         *store.Store
 	log           *stage.Log
-	overlay       stage.Overlay // the selected account's view, staged edits applied
 }
 
-func newTransactions(keys KeyMap) transactions {
+func newTransactions(keys KeyMap, dateFormat string, now func() time.Time) transactions {
 	return transactions{
 		keys: keys,
 		accts: accounts.New(accounts.Keys{
 			Down: keys.Down, Up: keys.Up, Top: keys.Top, Bottom: keys.Bottom,
 		}),
+		reg: register.New(register.Keys{
+			Left: keys.Left, Down: keys.Down, Up: keys.Up, Right: keys.Right,
+			Top: keys.Top, Bottom: keys.Bottom, HalfDown: keys.HalfDown, HalfUp: keys.HalfUp,
+			Edit: keys.Edit, Add: keys.Add, Cleared: keys.Cleared, Flag: keys.Flag,
+			Approve: keys.Approve, Delete: keys.Delete, Select: keys.Select,
+			Filter: keys.Filter, Outstanding: keys.Outstanding,
+			Save: keys.EditSave, Discard: keys.EditDiscard, Next: keys.EditNext,
+			Yes: keys.Yes, No: keys.No,
+		}, dateFormat, now),
 	}
 }
 
@@ -41,50 +52,69 @@ func newTransactions(keys KeyMap) transactions {
 func (t transactions) setData(s *store.Store, l *stage.Log, accountID string) transactions {
 	first := t.store == nil
 	t.store, t.log = s, l
-	var entries []accounts.Entry
-	for _, a := range s.Accounts() {
-		entries = append(entries, accounts.Entry{
-			ID: a.ID, Name: a.Name, OnBudget: a.OnBudget,
-			Balance: stage.View(s, l, a.ID).Working,
-		})
-	}
-	all := accounts.Entry{Name: "All accounts", Balance: stage.View(s, l, "").Working}
-	t.accts = t.accts.SetEntries(all, entries)
+	t = t.balancesChanged()
 	if first {
 		t.accts = t.accts.Select(accountID)
 	}
 	return t.selected()
 }
 
-// selected recomputes the view of the selected account.
+// balancesChanged recomputes the accounts pane's balances.
+func (t transactions) balancesChanged() transactions {
+	var entries []accounts.Entry
+	for _, a := range t.store.Accounts() {
+		entries = append(entries, accounts.Entry{
+			ID: a.ID, Name: a.Name, OnBudget: a.OnBudget,
+			Balance: stage.View(t.store, t.log, a.ID).Working,
+		})
+	}
+	all := accounts.Entry{Name: "All accounts", Balance: stage.View(t.store, t.log, "").Working}
+	t.accts = t.accts.SetEntries(all, entries)
+	return t
+}
+
+// selected shows the selected account in the register.
 func (t transactions) selected() transactions {
 	if t.store != nil {
-		t.overlay = stage.View(t.store, t.log, t.accts.Selected())
+		t.reg = t.reg.SetData(t.store, t.log, t.accts.Selected())
 	}
 	return t
 }
 
-func (t transactions) CapturesInput() bool { return false }
+// layout returns the outer widths of the accounts pane and the register.
+func layout(width int) (aw, rw int) {
+	aw = min(accountsWidth, max(20, width/4), width/2)
+	return aw, width - aw
+}
+
+// setSize tells the register its size inside a width x height screen.
+func (t transactions) setSize(width, height int) transactions {
+	_, rw := layout(width)
+	t.reg = t.reg.SetSize(rw-2, height-2)
+	return t
+}
+
+func (t transactions) CapturesInput() bool { return !t.focusAccounts && t.reg.CapturesInput() }
 
 func (t transactions) Update(msg tea.Msg) (Screen, tea.Cmd) {
-	if k, ok := msg.(tea.KeyPressMsg); ok && key.Matches(k, t.keys.SwitchPane) {
+	var cmd tea.Cmd
+	switch k, ok := msg.(tea.KeyPressMsg); {
+	case t.CapturesInput():
+		t.reg, cmd = t.reg.Update(msg)
+	case ok && key.Matches(k, t.keys.SwitchPane):
 		t.focusAccounts = !t.focusAccounts
-		return t, nil
-	}
-	if t.focusAccounts {
-		var cmd tea.Cmd
+	case t.focusAccounts:
 		t.accts, cmd = t.accts.Update(msg)
-		return t, cmd
+	default:
+		t.reg, cmd = t.reg.Update(msg)
 	}
-	return t, nil
+	return t, cmd
 }
 
 func (t transactions) View(width, height int) string {
-	aw := min(accountsWidth, width/2)
+	aw, rw := layout(width)
 	left := frame("Accounts", t.accts.SetFocused(t.focusAccounts).View(aw-2, height-2), aw, height, t.focusAccounts)
-	rw := width - aw
-	body := center(tabStyle.Render(fmt.Sprintf("%d transactions", len(t.overlay.Transactions))), rw-2, height-2)
-	right := frame(t.accts.SelectedName(), body, rw, height, !t.focusAccounts)
+	right := frame(t.accts.SelectedName(), t.reg.View(rw-2, height-2), rw, height, !t.focusAccounts)
 	return lipgloss.JoinHorizontal(lipgloss.Top, left, right)
 }
 

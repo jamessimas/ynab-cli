@@ -2,12 +2,15 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/jamessimas/ynab-cli/internal/stage"
 	"github.com/jamessimas/ynab-cli/internal/state"
 	"github.com/jamessimas/ynab-cli/internal/store"
+	"github.com/jamessimas/ynab-cli/internal/sync"
 )
 
 const testWidth, testHeight = 100, 30
@@ -24,9 +27,12 @@ type fakeBackend struct {
 	fullErr  error
 	pullErr  error
 	saveErr  error
+	// failIDs are transactions whose ops Refresh leaves staged, failed.
+	failIDs map[string]bool
 
-	calls []string
-	saved []state.State
+	calls     []string
+	saved     []state.State
+	savedLogs [][]stage.Op
 }
 
 func (f *fakeBackend) Plans(context.Context) ([]Plan, error) {
@@ -62,6 +68,43 @@ func (f *fakeBackend) SaveState(st state.State) error {
 	f.calls = append(f.calls, "SaveState")
 	f.saved = append(f.saved, st)
 	return f.saveErr
+}
+
+func (f *fakeBackend) SaveLog(l *stage.Log) error {
+	f.calls = append(f.calls, "SaveLog")
+	f.savedLogs = append(f.savedLogs, l.Ops())
+	return nil
+}
+
+// Refresh is a fake sync: ops on failIDs stay with Err set, the rest are
+// sent, and the pull bumps the server knowledge.
+func (f *fakeBackend) Refresh(_ context.Context, l *stage.Log, s *store.Store) (sync.Result, error) {
+	f.calls = append(f.calls, "Refresh")
+	var res sync.Result
+	ops := l.Ops()
+	l.Clear()
+	for _, op := range ops {
+		if f.failIDs[op.TxID] {
+			op.Err = "update transactions: boom"
+			l.Append(op)
+			res.Failed++
+			continue
+		}
+		switch op.Kind {
+		case stage.Create:
+			res.Created++
+		case stage.Update:
+			res.Updated++
+		case stage.Delete:
+			res.Deleted++
+		}
+	}
+	s.ServerKnowledge++
+	res.RateUsed, res.RateLimit = len(f.calls), 200
+	if res.Failed > 0 {
+		return res, errors.New("update transactions: boom")
+	}
+	return res, nil
 }
 
 // press returns the key message for a key name such as "j", "tab" or "esc".

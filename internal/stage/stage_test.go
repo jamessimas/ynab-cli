@@ -78,6 +78,16 @@ func TestLog(t *testing.T) {
 	assert.Equal(t, "local-8", loaded.NewLocalID(), "appended local ids advance the counter")
 }
 
+func TestLogClone(t *testing.T) {
+	var l Log
+	l.Append(Op{Kind: Create, New: &NewTx{AccountID: "chk"}})
+	c := l.Clone()
+	c.Append(Op{Kind: Delete, TxID: "t1"})
+	assert.Equal(t, 1, l.Len(), "changing the clone leaves the original")
+	assert.Equal(t, 2, c.Len())
+	assert.Equal(t, "local-2", c.NewLocalID(), "the clone keeps the local id counter")
+}
+
 func TestViewEmptyLogMatchesStore(t *testing.T) {
 	s := testStore()
 	o := View(s, &Log{}, "chk")

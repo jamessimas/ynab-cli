@@ -18,7 +18,9 @@ type Balances struct {
 // Status holds what the status bar shows. Zero values leave a slot empty.
 type Status struct {
 	Balances  *Balances
+	Filters   string // active register filters
 	Staged    int
+	Info      string // a passing message, such as "syncing…"
 	LastSync  time.Time
 	Err       string
 	Warn      string
@@ -42,17 +44,25 @@ func statusBar(st Status, active screenID, width int) string {
 		parts = append(parts, fmt.Sprintf("Cleared %s  Uncleared %s",
 			money.Format(st.Balances.Cleared), money.Format(st.Balances.Uncleared)))
 	}
-	if st.Staged > 0 {
-		parts = append(parts, fmt.Sprintf("%d staged", st.Staged))
-	}
-	if !st.LastSync.IsZero() {
-		parts = append(parts, "synced "+st.LastSync.Format("15:04"))
+	// Messages come before the counters: the bar is cut at the terminal
+	// width, and a prompt or error matters more than the sync time.
+	if st.Info != "" {
+		parts = append(parts, st.Info)
 	}
 	if st.Err != "" {
 		parts = append(parts, errorStyle.Render(st.Err))
 	}
 	if st.Warn != "" {
 		parts = append(parts, warnStyle.Render(st.Warn))
+	}
+	if st.Filters != "" {
+		parts = append(parts, st.Filters)
+	}
+	if st.Staged > 0 {
+		parts = append(parts, fmt.Sprintf("%d staged", st.Staged))
+	}
+	if !st.LastSync.IsZero() {
+		parts = append(parts, "synced "+st.LastSync.Format("15:04"))
 	}
 	if st.RateLimit > 0 {
 		parts = append(parts, fmt.Sprintf("API %d/%d", st.RateUsed, st.RateLimit))

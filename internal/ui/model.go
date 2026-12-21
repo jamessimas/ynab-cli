@@ -17,6 +17,7 @@ import (
 	"github.com/jamessimas/ynab-cli/internal/state"
 	"github.com/jamessimas/ynab-cli/internal/store"
 	"github.com/jamessimas/ynab-cli/internal/ui/accounts"
+	"github.com/jamessimas/ynab-cli/internal/ui/register"
 )
 
 // screenID names a top-level screen; its index matches screenNames.
@@ -54,6 +55,9 @@ type Options struct {
 	Err error
 	// Now returns the current time; it defaults to time.Now.
 	Now func() time.Time
+	// DateFormat is the Go layout for showing and typing dates; it
+	// defaults to 2006-01-02.
+	DateFormat string
 }
 
 // Model is the root Bubble Tea model.
@@ -73,12 +77,15 @@ type Model struct {
 	store *store.Store
 	log   *stage.Log
 
-	active      screenID
-	tx          transactions
-	plan        Screen
-	showHelp    bool
-	confirmQuit bool
-	status      Status
+	active         screenID
+	tx             transactions
+	plan           Screen
+	showHelp       bool
+	confirmQuit    bool
+	confirmUndoAll bool
+	pulling        bool // a background pull is running
+	pushing        bool // r is pushing and pulling; edits wait
+	status         Status
 }
 
 // New returns the root model. Call Init to start loading.
@@ -91,12 +98,12 @@ func New(opts Options) Model {
 		now:     opts.Now,
 		st:      opts.State,
 		log:     opts.Log,
-		tx:      newTransactions(keys),
 		plan:    placeholder{name: "Plan"},
 	}
 	if m.now == nil {
 		m.now = time.Now
 	}
+	m.tx = newTransactions(keys, opts.DateFormat, m.now)
 	if m.log == nil {
 		m.log = &stage.Log{}
 	}
@@ -128,13 +135,19 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
+		m.tx = m.tx.setSize(msg.Width, msg.Height-1)
 		return m, nil
 	case tea.KeyPressMsg:
+		m.status.Info = ""
+		m.tx.reg = m.tx.reg.ClearMessage()
 		return m.handleKey(msg)
 	case accounts.SelectedMsg:
 		m.tx = m.tx.selected()
 		m.st.AccountID = msg.ID
 		return m, m.saveState()
+	case register.ChangedMsg:
+		m.tx = m.tx.balancesChanged()
+		return m, m.saveLog()
 	}
 	if m, cmd, ok := m.handleStartup(msg); ok {
 		return m, cmd
@@ -150,6 +163,13 @@ func (m Model) handleKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		if key.Matches(k, m.keys.No) {
 			m.confirmQuit = false
+		}
+		return m, nil
+	case m.confirmUndoAll:
+		m.confirmUndoAll = false
+		if key.Matches(k, m.keys.Yes) {
+			m.log.Clear()
+			return m.logChanged()
 		}
 		return m, nil
 	case m.showHelp:
@@ -180,8 +200,37 @@ func (m Model) handleKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case key.Matches(k, m.keys.Plan):
 		m.active = screenPlan
 		return m, nil
+	case key.Matches(k, m.keys.Undo, m.keys.UndoAll, m.keys.Refresh):
+		return m.syncKey(k)
 	}
 	return m.forward(k)
+}
+
+// syncKey handles u, U and r. None of them run while a push is changing
+// the log.
+func (m Model) syncKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	switch {
+	case m.pushing || (m.pulling && key.Matches(k, m.keys.Refresh)):
+		m.status.Info = "sync in progress"
+	case m.log.Len() == 0 && !key.Matches(k, m.keys.Refresh):
+		m.status.Info = "nothing to undo"
+	case key.Matches(k, m.keys.Undo):
+		m.log.Undo()
+		return m.logChanged()
+	case key.Matches(k, m.keys.UndoAll):
+		m.confirmUndoAll = true
+	default:
+		m.pushing, m.status.Err = true, ""
+		m.tx.reg = m.tx.reg.SetBusy(true)
+		return m, m.refresh()
+	}
+	return m, nil
+}
+
+// logChanged shows and saves the log after an undo.
+func (m Model) logChanged() (tea.Model, tea.Cmd) {
+	m.tx = m.tx.setData(m.store, m.log, "")
+	return m, m.saveLog()
 }
 
 // forward passes msg to the active screen once plan data is shown.
@@ -233,18 +282,37 @@ func (m Model) render() string {
 
 	st := m.status
 	st.Staged = m.log.Len()
+	if (m.pulling || m.pushing) && st.Info == "" {
+		st.Info = "syncing…"
+	}
 	if m.phase == phaseReady && m.active == screenTransactions {
-		st.Balances = &Balances{Cleared: m.tx.overlay.Cleared, Uncleared: m.tx.overlay.Uncleared}
+		c, u := m.tx.reg.Balances()
+		st.Balances = &Balances{Cleared: c, Uncleared: u}
+		st.Filters = m.tx.reg.Filters()
+		if msg, isErr := m.tx.reg.Message(); isErr {
+			st.Err = joinNonEmpty(msg, st.Err)
+		} else if msg != "" {
+			st.Info = msg
+		}
 	}
 	out := body + "\n" + statusBar(st, m.active, m.width)
 
 	switch {
 	case m.confirmQuit:
 		out = overlay(out, dialog("Quit", fmt.Sprintf("%d changes not pushed. Quit? y/n", m.log.Len())), m.width, m.height)
+	case m.confirmUndoAll:
+		out = overlay(out, dialog("Undo all", fmt.Sprintf("Undo all %d staged changes? y/n", m.log.Len())), m.width, m.height)
 	case m.showHelp:
 		out = overlay(out, dialog("Keys", m.helpView()), m.width, m.height)
 	}
 	return out
+}
+
+func joinNonEmpty(a, b string) string {
+	if a == "" || b == "" {
+		return a + b
+	}
+	return a + "; " + b
 }
 
 // helpView lays the keymap's groups out two columns wide, so the help box

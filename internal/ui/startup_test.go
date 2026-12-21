@@ -41,7 +41,7 @@ func TestStartup(t *testing.T) {
 			backend:   fakeBackend{cacheDir: "testdata"},
 			wantPhase: phaseReady,
 			wantCalls: []string{"LoadCache plan-1", "Pull plan-1"},
-			wantView:  []string{"Checking", "3 transactions", "synced 12:44", "API 2/200"},
+			wantView:  []string{"Checking", "Grocer", "synced 12:44", "API 2/200"},
 		},
 		{
 			name:      "no cache does a full load",
@@ -49,7 +49,7 @@ func TestStartup(t *testing.T) {
 			backend:   fakeBackend{cacheDir: t.TempDir(), full: "plan-1"},
 			wantPhase: phaseReady,
 			wantCalls: []string{"LoadCache plan-1", "FullLoad plan-1"},
-			wantView:  []string{"All accounts", "6 transactions", "synced 12:44"},
+			wantView:  []string{"All accounts", "2026-01-01", "synced 12:44"},
 		},
 		{
 			name:      "pull error shows in status bar",
@@ -57,7 +57,7 @@ func TestStartup(t *testing.T) {
 			backend:   fakeBackend{cacheDir: "testdata", pullErr: errors.New("pull plan: ynab: HTTP 500")},
 			wantPhase: phaseReady,
 			wantCalls: []string{"LoadCache plan-1", "Pull plan-1"},
-			wantView:  []string{"pull plan: ynab: HTTP 500", "3 transactions"},
+			wantView:  []string{"pull plan: ynab: HTTP 500", "Grocer"},
 			golden:    "pull_error",
 		},
 		{
