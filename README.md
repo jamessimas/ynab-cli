@@ -11,15 +11,16 @@ syncs them with the YNAB API when you are ready. Runs on Linux.
 ### From a release
 
 Each [release](https://github.com/jamessimas/ynab-cli/releases) has static binaries for Linux on
-amd64 and arm64, and a `checksums.txt` file.
+amd64 and arm64, macOS on Apple silicon (arm64), and a `checksums.txt` file.
 
 ```sh
 TAG=v1.0.0       # the release you want
+OS=linux         # or darwin (arm64 only)
 ARCH=amd64       # or arm64
-curl -LO "https://github.com/jamessimas/ynab-cli/releases/download/$TAG/ynab-cli_${TAG}_linux_${ARCH}"
+curl -LO "https://github.com/jamessimas/ynab-cli/releases/download/$TAG/ynab-cli_${TAG}_${OS}_${ARCH}"
 curl -LO "https://github.com/jamessimas/ynab-cli/releases/download/$TAG/checksums.txt"
-sha256sum --check --ignore-missing checksums.txt
-install -m 755 "ynab-cli_${TAG}_linux_${ARCH}" ~/.local/bin/ynab-cli
+sha256sum --check --ignore-missing checksums.txt   # macOS: shasum -a 256 --check --ignore-missing checksums.txt
+install -m 755 "ynab-cli_${TAG}_${OS}_${ARCH}" ~/.local/bin/ynab-cli
 ```
 
 ### From source
@@ -145,8 +146,8 @@ pull requests.
 
 ## Releasing
 
-Push a `v*` tag. The release workflow runs the tests, builds Linux amd64 and arm64 binaries with the
-tag as the version, and uploads them with `checksums.txt` to the GitHub release for the tag.
+Push a `v*` tag. The release workflow runs the tests, builds Linux amd64 and arm64 and macOS arm64
+binaries with the tag as the version, and uploads them with `checksums.txt` to the GitHub release for the tag.
 
 ## License
 
