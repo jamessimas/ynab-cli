@@ -21,7 +21,8 @@ type KeyMap struct {
 
 	// Anywhere.
 	Undo, UndoAll, Refresh         key.Binding
-	Transactions, Plan, Help, Quit key.Binding
+	Transactions, Plan, SwitchPlan key.Binding
+	Help, Quit                     key.Binding
 
 	// Prompts.
 	Yes, No key.Binding
@@ -61,6 +62,7 @@ func DefaultKeyMap() KeyMap {
 		Refresh:      b([]string{"r"}, "r", "push, then pull"),
 		Transactions: b([]string{"1"}, "1", "transactions"),
 		Plan:         b([]string{"2"}, "2", "plan"),
+		SwitchPlan:   b([]string{"P"}, "P", "switch plan"),
 		Help:         b([]string{"?"}, "?", "help"),
 		Quit:         b([]string{"Q"}, "Q", "quit"),
 		Yes:          b([]string{"y"}, "y", "yes"),
@@ -79,6 +81,6 @@ func (k KeyMap) FullHelp() [][]key.Binding {
 		{k.Left, k.Down, k.Up, k.Right, k.SwitchPane, k.Top, k.Bottom, k.HalfDown, k.HalfUp, k.Filter},
 		{k.Edit, k.Add, k.Cleared, k.Flag, k.Approve, k.Delete, k.Select, k.Split, k.Outstanding, k.Reconcile},
 		{k.EditSave, k.EditDiscard, k.EditNext},
-		{k.Undo, k.UndoAll, k.Refresh, k.Transactions, k.Plan, k.Help, k.Quit},
+		{k.Undo, k.UndoAll, k.Refresh, k.Transactions, k.Plan, k.SwitchPlan, k.Help, k.Quit},
 	}
 }

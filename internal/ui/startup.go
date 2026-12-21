@@ -131,6 +131,9 @@ func (m Model) saveState() tea.Cmd {
 func (m Model) handleStartup(msg tea.Msg) (Model, tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case plansMsg:
+		if m.switching {
+			return m.plansForSwitch(msg), nil, true
+		}
 		switch {
 		case msg.err != nil:
 			m.phase, m.fatal = phaseError, "List plans: "+msg.err.Error()
@@ -229,11 +232,72 @@ func (m Model) pickPlanKey(k tea.KeyPressMsg) (Model, tea.Cmd) {
 		m.planCursor = min(m.planCursor+1, len(m.plans)-1)
 	case key.Matches(k, m.keys.Up):
 		m.planCursor = max(m.planCursor-1, 0)
+	case m.switching && key.Matches(k, m.keys.EditDiscard):
+		m.phase, m.switching = phaseReady, false
 	case key.Matches(k, m.keys.EditSave):
+		var saveLog tea.Cmd
+		if m.switching {
+			m = m.reset()
+			saveLog = m.saveLog()
+		}
 		cmd := m.choosePlan(m.plans[m.planCursor].ID)
-		return m, cmd
+		return m, tea.Batch(saveLog, cmd)
 	}
 	return m, nil
+}
+
+// switchPlanKey handles P: it asks first when changes are staged, since
+// switching discards them.
+func (m Model) switchPlanKey() (Model, tea.Cmd) {
+	switch {
+	case m.pushing || m.pulling:
+		m.status.Info = "sync in progress"
+	case m.log.Len() > 0:
+		m.confirmSwitch = true
+	default:
+		return m.listPlansForSwitch()
+	}
+	return m, nil
+}
+
+// listPlansForSwitch fetches the plans for the picker. The current plan
+// stays on screen, and keys wait, until they arrive.
+func (m Model) listPlansForSwitch() (Model, tea.Cmd) {
+	m.switching, m.status.Info = true, "listing plans…"
+	return m, m.listPlans()
+}
+
+// plansForSwitch opens the picker on the current plan, or reports why it
+// cannot.
+func (m Model) plansForSwitch(msg plansMsg) Model {
+	m.status.Info = ""
+	switch {
+	case msg.err != nil:
+		m.switching, m.status.Err = false, "List plans: "+msg.err.Error()
+	case len(msg.plans) < 2:
+		m.switching, m.status.Info = false, "no other plans"
+	default:
+		m.phase, m.plans, m.planCursor = phasePickPlan, msg.plans, 0
+		for i, p := range msg.plans {
+			if p.ID == m.st.PlanID {
+				m.planCursor = i
+			}
+		}
+	}
+	return m
+}
+
+// reset forgets everything about the current plan: its data, the staged
+// log, the selected account and the screens' positions. choosePlan then
+// replaces the state. Only the rate-limit count and config warnings stay.
+func (m Model) reset() Model {
+	m.store, m.log, m.st = nil, &stage.Log{}, state.State{}
+	m.tx = newTransactions(m.keys, m.dateFormat, m.now).setSize(m.width, m.height-1)
+	m.plan = newPlanScreen(m.keys, m.now)
+	m.plan.m = m.plan.m.SetSize(m.width, m.height-1)
+	m.active, m.switching = screenTransactions, false
+	m.status = Status{Warn: m.status.Warn, RateUsed: m.status.RateUsed, RateLimit: m.status.RateLimit}
+	return m
 }
 
 // planPicker renders the list of plans with the cursor.
@@ -247,6 +311,10 @@ func (m Model) planPicker(width, height int) string {
 			b.WriteString("  " + p.Name + "\n")
 		}
 	}
-	b.WriteString("\n" + tabStyle.Render("j/k move · enter choose · Q quit"))
+	hint := "j/k move · enter choose · Q quit"
+	if m.switching {
+		hint = "j/k move · enter choose · esc cancel"
+	}
+	b.WriteString("\n" + tabStyle.Render(hint))
 	return center(b.String(), width, height)
 }
