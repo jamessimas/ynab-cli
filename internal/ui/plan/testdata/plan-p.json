@@ -5,10 +5,10 @@
   "accounts": {},
   "payees": {},
   "category_groups": {
-    "bills": {"id": "bills", "name": "Bills"},
-    "everyday": {"id": "everyday", "name": "Everyday"},
+    "bills": {"id": "bills", "name": "Bills", "internal": true},
+    "everyday": {"id": "everyday", "name": "Everyday", "internal": true},
     "internal": {"id": "internal", "name": "Internal Master Category", "internal": true},
-    "gone": {"id": "gone", "name": "Old Stuff", "hidden": true}
+    "gone": {"id": "gone", "name": "Old Stuff", "hidden": true, "internal": true}
   },
   "categories": {
     "rent": {"id": "rent", "category_group_id": "bills", "name": "Rent"},

@@ -19,10 +19,10 @@
     "told": {"id": "told", "name": "Transfer : Old", "transfer_account_id": "old"}
   },
   "category_groups": {
-    "everyday": {"id": "everyday", "name": "Everyday"},
-    "bills": {"id": "bills", "name": "Bills"},
+    "everyday": {"id": "everyday", "name": "Everyday", "internal": true},
+    "bills": {"id": "bills", "name": "Bills", "internal": true},
     "internal": {"id": "internal", "name": "Internal Master Category", "internal": true},
-    "gone": {"id": "gone", "name": "Old Stuff", "hidden": true}
+    "gone": {"id": "gone", "name": "Old Stuff", "hidden": true, "internal": true}
   },
   "categories": {
     "groceries": {"id": "groceries", "category_group_id": "everyday", "name": "Groceries"},

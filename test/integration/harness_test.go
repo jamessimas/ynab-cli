@@ -82,7 +82,7 @@ func seedPlan() ynab.PlanDetail {
 			{ID: "tsav", Name: "Transfer : Savings", TransferAccountID: "sav"},
 		},
 		CategoryGroups: []ynab.CategoryGroup{
-			{ID: "everyday", Name: "Everyday"},
+			{ID: "everyday", Name: "Everyday", Internal: true}, // the API marks every group internal
 			{ID: "internal", Name: "Internal Master Category", Internal: true},
 		},
 		Categories: []ynab.Category{
