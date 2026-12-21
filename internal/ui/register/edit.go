@@ -328,6 +328,7 @@ func (m *Model) payeeItems(r *row) []picker.Item {
 
 // categoryItems lists visible categories as "Group: Category". Of YNAB's
 // internal categories only the inflow one is offered, under its own name.
+// Internal is read from the category: the API marks every group internal.
 func (m *Model) categoryItems() []picker.Item {
 	var items []picker.Item
 	for _, g := range m.store.Categories() {
@@ -337,9 +338,9 @@ func (m *Model) categoryItems() []picker.Item {
 		for _, c := range g.Categories {
 			switch {
 			case c.Hidden:
-			case g.Internal && strings.HasPrefix(c.Name, "Inflow"):
+			case c.Internal && strings.HasPrefix(c.Name, "Inflow"):
 				items = append(items, picker.Item{ID: c.ID, Label: c.Name})
-			case !g.Internal:
+			case !c.Internal:
 				items = append(items, picker.Item{ID: c.ID, Label: g.Name + ": " + c.Name})
 			}
 		}

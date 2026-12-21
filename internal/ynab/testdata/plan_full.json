@@ -20,7 +20,7 @@
       ],
       "category_groups": [
         {"id": "group-internal", "name": "Internal Master Category", "hidden": false, "internal": true, "deleted": false},
-        {"id": "group-everyday", "name": "Everyday", "hidden": false, "internal": false, "deleted": false}
+        {"id": "group-everyday", "name": "Everyday", "hidden": false, "internal": true, "deleted": false}
       ],
       "categories": [
         {"id": "cat-rta", "category_group_id": "group-internal", "name": "Inflow: Ready to Assign", "hidden": false, "internal": true, "note": null, "budgeted": 0, "activity": 2500000, "balance": 1820000, "deleted": false},

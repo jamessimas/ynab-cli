@@ -130,7 +130,7 @@ func (m *Model) build() {
 	}
 	for _, g := range groups {
 		cats := byGroup[g.ID]
-		if g.Hidden || g.Internal || len(cats) == 0 {
+		if g.Hidden || len(cats) == 0 { // not g.Internal: the API marks every group internal
 			continue
 		}
 		slices.SortFunc(cats, func(a, b row) int {
