@@ -1,0 +1,35 @@
+name: Live smoke test
+
+# Runs against a real, throwaway YNAB plan. Manual only: never on pull
+# requests, so forks can't reach the secrets.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: live smoke test
+        env:
+          YNAB_TEST_TOKEN: ${{ secrets.YNAB_TEST_TOKEN }}
+          YNAB_TEST_PLAN_ID: ${{ secrets.YNAB_TEST_PLAN_ID }}
+        run: |
+          if [ -z "$YNAB_TEST_TOKEN" ] || [ -z "$YNAB_TEST_PLAN_ID" ]; then
+            echo "Set the YNAB_TEST_TOKEN and YNAB_TEST_PLAN_ID repository secrets first."
+            exit 1
+          fi
+          go test -tags integration -run '^TestLiveSmoke$' -count=1 -v ./test/integration/...
