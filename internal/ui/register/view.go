@@ -101,6 +101,9 @@ func (m Model) View(width, height int) string {
 	}
 	for vi := m.top; vi < len(m.vis) && len(lines) < m.page()+1; vi++ {
 		lines = append(lines, m.renderRow(vi, w, width))
+		if m.sepBelow(vi) && len(lines) < m.page()+1 {
+			lines = append(lines, m.monthSep(vi, width))
+		}
 	}
 	if m.filtering {
 		for len(lines) < height-1 {
@@ -129,6 +132,21 @@ func (m Model) View(width, height int) string {
 		out = compose(out, box, max(0, (width-lipgloss.Width(box))/2), max(0, (height-lipgloss.Height(box))/2), width, height)
 	}
 	return out
+}
+
+// monthSep renders the dim line below the last row of a month, labelled
+// with that month, such as "── December 2026 ───".
+func (m Model) monthSep(vi, width int) string {
+	month := m.rows[m.vis[vi]].month
+	label := month
+	if d, err := time.Parse("2006-01", month); err == nil {
+		label = d.Format("January 2006")
+	}
+	s := strings.Repeat(" ", gutter) + "── " + label + " "
+	if n := lipgloss.Width(s); n < width {
+		s += strings.Repeat("─", width-n)
+	}
+	return mutedStyle.Render(fit(s, width))
 }
 
 // renderRow renders the row at vis index vi.
@@ -237,7 +255,7 @@ func (m Model) drawPicker(base string, w [numCols]int, width, height int) string
 	pw := min(width, max(36, w[m.pick.col]+2))
 	box := m.pick.p.View(pw)
 	x := min(cellX(w, m.pick.col), max(0, width-pw))
-	y := m.cur - m.top + 2 // below the header and the cursor row
+	y := m.curY() + 1 // below the cursor row
 	if bh := m.pick.p.Height(); y+bh > height {
 		y = max(0, y-bh-1)
 	}

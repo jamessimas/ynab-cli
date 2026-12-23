@@ -82,6 +82,7 @@ type row struct {
 	amount                  int64
 	accountID, payeeID      string
 	categoryID, isoDate     string
+	month                   string // "2006-01" of the transaction, set on split lines too
 	search                  string // lower-case text the filter matches
 }
 
@@ -241,6 +242,7 @@ func (m *Model) refresh() {
 			payeeID: t.PayeeID, categoryID: t.CategoryID, isoDate: t.Date,
 		}
 		r.date = t.Date
+		r.month = monthOf(t.Date)
 		if d, err := time.Parse(isoDate, t.Date); err == nil {
 			r.date = d.Format(m.dateFormat)
 		}
@@ -260,7 +262,7 @@ func (m *Model) refresh() {
 				Amount: st.Amount, PayeeID: st.PayeeID, CategoryID: st.CategoryID, Memo: st.Memo,
 			})
 			c := row{
-				key: t.ID + "/" + strconv.Itoa(i), id: t.ID, child: true, sub: i,
+				key: t.ID + "/" + strconv.Itoa(i), id: t.ID, child: true, sub: i, month: r.month,
 				memo: st.Memo, amount: st.Amount, accountID: t.AccountID, staged: r.staged,
 				payeeID: st.PayeeID, categoryID: st.CategoryID, category: m.cats[st.CategoryID],
 			}
@@ -363,14 +365,48 @@ func (m *Model) page() int {
 	return max(1, h)
 }
 
-// scroll keeps the cursor within the rows in view.
+// scroll keeps the cursor within the rows in view, counting the month
+// separators, and fills the page when there is room below the last row.
 func (m *Model) scroll() {
 	p := m.page()
-	m.top = max(0, min(m.top, m.cur, len(m.vis)-p))
-	if m.cur >= m.top+p {
-		m.top = m.cur - p + 1
+	m.top = max(0, min(m.top, m.cur))
+	for m.top < m.cur && m.span(m.top, m.cur) > p {
+		m.top++
+	}
+	for m.top > 0 && m.span(m.top-1, len(m.vis)-1) <= p {
+		m.top--
 	}
 }
+
+// monthOf returns the "2006-01" part of an ISO date.
+func monthOf(iso string) string {
+	if len(iso) < 7 {
+		return ""
+	}
+	return iso[:7]
+}
+
+// sepBelow reports whether vis row vi is the last of its month before an
+// older one, so a separator line naming its month is drawn below it.
+func (m *Model) sepBelow(vi int) bool {
+	return vi+1 < len(m.vis) && m.rows[m.vis[vi]].month != m.rows[m.vis[vi+1]].month
+}
+
+// span counts the screen lines of vis rows from..to and the separators
+// between them, stopping once past the page.
+func (m *Model) span(from, to int) int {
+	n, p := 0, m.page()
+	for vi := from; vi <= to && n <= p; vi++ {
+		n++
+		if vi < to && m.sepBelow(vi) {
+			n++
+		}
+	}
+	return n
+}
+
+// curY is the screen line of the cursor row, the header being line 0.
+func (m *Model) curY() int { return m.span(m.top, m.cur) }
 
 // Update handles a message. Only key presses do anything.
 func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {

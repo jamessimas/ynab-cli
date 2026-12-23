@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -269,11 +270,53 @@ func TestMove(t *testing.T) {
 
 func TestScrollKeepsCursorInView(t *testing.T) {
 	x := newTM(t, "chk")
-	x.m = x.m.SetSize(wideW, 4) // header and 3 rows
-	x.keys("j", "j", "j", "j")
-	assert.Equal(t, 2, x.m.top)
+	x.m = x.m.SetSize(wideW, 4) // header and 3 lines
+	x.keys("j", "j", "j")
+	assert.Equal(t, 1, x.m.top)
+	x.keys("j") // t4 ends December: the separator below it needs a line too
+	assert.Equal(t, 3, x.m.top)
 	x.keys("g")
 	assert.Equal(t, 0, x.m.top)
+}
+
+func TestMonthSeparator(t *testing.T) {
+	plain := func(s string) []string {
+		return strings.Split(regexp.MustCompile("\x1b\\[[0-9;]*m").ReplaceAllString(s, ""), "\n")
+	}
+	tests := []struct {
+		name string
+		h    int
+		keys []string
+		want []string // each line after the header: its date or separator label
+	}{
+		{"between months", 8, nil, []string{
+			"2026-12-11", "2026-12-10", "2026-12-09", "2026-12-05", "── December 2026", "2026-11-28", "2026-11-01",
+		}},
+		{"scrolled", 4, []string{"j", "j", "j", "j"}, []string{"2026-12-05", "── December 2026", "2026-11-28"}},
+		{"last line", 6, nil, []string{"2026-12-11", "2026-12-10", "2026-12-09", "2026-12-05", "── December 2026"}},
+		{"one-line page", 2, []string{"j", "j", "j", "j"}, []string{"2026-11-28"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			x := newTM(t, "chk")
+			x.m = x.m.SetSize(wideW, tt.h)
+			x.keys(tt.keys...)
+			lines := plain(x.m.View(wideW, tt.h))
+			var got []string
+			for _, l := range lines[1:] {
+				f := strings.Fields(l)
+				switch {
+				case len(f) == 0:
+					got = append(got, "")
+				case f[0] == "──":
+					got = append(got, "── "+f[1]+" "+f[2])
+				default:
+					got = append(got, regexp.MustCompile(`\d{4}-\d\d-\d\d`).FindString(l))
+				}
+			}
+			assert.Equal(t, tt.want, got)
+		})
+	}
 }
 
 func TestWidths(t *testing.T) {

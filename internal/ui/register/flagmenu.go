@@ -88,7 +88,7 @@ func (m Model) flagMenuView() string {
 // it when there is no room below.
 func (m Model) drawFlagMenu(base string, w [numCols]int, width, height int) string {
 	box := m.flagMenuView()
-	y := m.cur - m.top + 2 // below the header and the cursor row
+	y := m.curY() + 1 // below the cursor row
 	if bh := lipgloss.Height(box); y+bh > height {
 		y = max(0, y-bh-1)
 	}
