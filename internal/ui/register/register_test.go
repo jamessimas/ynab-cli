@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
@@ -174,6 +175,59 @@ func TestRows(t *testing.T) {
 
 	all := newTM(t, "")
 	assert.Len(t, all.ids(), 7)
+}
+
+// TestCursorRowStaysBold checks that a styled piece in the cursor row (a
+// flag dot, the staged mark) does not end the row's bold.
+func TestCursorRowStaysBold(t *testing.T) {
+	tests := []struct {
+		name string
+		keys []string
+	}{
+		{name: "flagged", keys: []string{"l"}},
+		{name: "staged", keys: []string{"j", "c", "l"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			x := newTM(t, "chk").keys(tt.keys...)
+			line := x.m.renderRow(x.m.cur, x.m.widths(wideW), wideW)
+			assert.Empty(t, notBold(line), "in %q", line)
+		})
+	}
+}
+
+// notBold returns the visible, non-space text of s drawn without bold.
+func notBold(s string) string {
+	var out strings.Builder
+	bold := false
+	for len(s) > 0 {
+		if strings.HasPrefix(s, "\x1b[") {
+			end := strings.IndexByte(s, 'm')
+			params := strings.Split(s[2:end], ";")
+			for i := 0; i < len(params); i++ {
+				switch params[i] {
+				case "1":
+					bold = true
+				case "", "0", "22":
+					bold = false
+				case "38", "48", "58": // a color: skip its arguments
+					if i+1 < len(params) && params[i+1] == "5" {
+						i += 2
+					} else {
+						i += 4
+					}
+				}
+			}
+			s = s[end+1:]
+			continue
+		}
+		r, n := utf8.DecodeRuneInString(s)
+		if !bold && r != ' ' {
+			out.WriteRune(r)
+		}
+		s = s[n:]
+	}
+	return out.String()
 }
 
 func TestDateFormat(t *testing.T) {

@@ -165,28 +165,50 @@ func (m Model) renderRow(vi int, w [numCols]int, width int) string {
 	isCur := vi == m.cur
 	selected := m.visual && vi >= min(m.anchor, m.cur) && vi <= max(m.anchor, m.cur)
 
-	var b strings.Builder
+	// The cursor row is bolded run by run, not as one line: a styled piece
+	// (the staged mark, a flag dot) ends with a full reset, which would end
+	// a bold wrapped around the whole line. Plain pieces are gathered into
+	// one run; each styled piece is bolded on its own.
+	bold := isCur && !selected
+	var b, run strings.Builder
+	flush := func() {
+		if run.Len() > 0 {
+			b.WriteString(rowCurStyle.Render(run.String()))
+			run.Reset()
+		}
+	}
+	put := func(s string) {
+		switch {
+		case !bold:
+			b.WriteString(s)
+		case !strings.Contains(s, "\x1b"):
+			run.WriteString(s)
+		default:
+			flush()
+			b.WriteString(rowCurStyle.Render(s))
+		}
+	}
 	switch {
 	case r.child:
-		b.WriteString(" ")
+		put(" ")
 	case r.staged && !selected:
-		b.WriteString(stagedMark)
+		put(stagedMark)
 	case r.staged:
-		b.WriteString("*")
+		put("*")
 	default:
-		b.WriteString(" ")
+		put(" ")
 	}
 	switch {
 	case r.split && m.expanded[r.id]:
-		b.WriteString("▾")
+		put("▾")
 	case r.split:
-		b.WriteString("▸")
+		put("▸")
 	default:
-		b.WriteString(" ")
+		put(" ")
 	}
 	for c := range numCols {
 		if c > 0 {
-			b.WriteString(" ")
+			put(" ")
 		}
 		var s string
 		switch {
@@ -209,16 +231,13 @@ func (m Model) renderRow(vi int, w [numCols]int, width int) string {
 		if isCur && c == m.col && m.edit == nil {
 			s = cellCurStyle.Render(s)
 		}
-		b.WriteString(s)
+		put(s)
 	}
-	line := b.String()
-	switch {
-	case selected:
-		return selectedStyle.Width(width).Render(line)
-	case isCur:
-		return rowCurStyle.Render(line)
+	flush()
+	if selected {
+		return selectedStyle.Width(width).Render(b.String())
 	}
-	return line
+	return b.String()
 }
 
 // cellX returns the screen column where column c starts.
